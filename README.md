@@ -20,6 +20,38 @@ Wayfinch is an open-source browser project. Its first goal is to help you find a
 
 See the [roadmap](docs/roadmap.md) for the development sequence and the remaining release checks.
 
+## Try the core
+
+Install stable Rust with Cargo, rustfmt and Clippy, plus a native C compiler and linker. On Windows the MSVC toolchain needs the Visual Studio C++ build tools and Windows SDK. Cargo fetches the pinned SQLite3 Multiple Ciphers source and compiles it locally with FTS5. No system SQLite installation, browser checkout or browsing profile is needed.
+
+```sh
+git clone https://github.com/aparke15/wayfinch.git
+cd wayfinch
+cargo test --workspace --locked
+cargo run --locked --example recall
+cargo run --locked --example recall -- "tolyse site:kitchen.example"
+```
+
+The example makes an encrypted temporary database, indexes three fictional pages, rejects an excluded page, closes the store and searches it again. The first query finds two pages containing **saffron**. The second finds **autolyse** from part of the word. The temporary key and database last for one run.
+
+To try a profile preference, read a new profile, change it, then read it again.
+
+```sh
+cargo run --locked --example appearance -- target/demo
+cargo run --locked --example appearance -- target/demo Fern dark
+cargo run --locked --example appearance -- target/demo
+```
+
+## Development
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo build --workspace --release --locked
+```
+
+The [core](core/src) makes decisions without an engine. The [native interface](bindings/include/wayfinch.h) exposes appearance, network filtering and read-only Recall search. See the [integration notes](docs/core.md) for ownership, trust boundaries and the remaining work before a browser can use it.
+
 ## License
 
 Wayfinch source is available under the [Mozilla Public License 2.0](LICENSE). The wordmark uses outlines from Plus Jakarta Sans. Its [SIL Open Font License](brand/Plus%20Jakarta%20Sans%20licence.txt) is included.

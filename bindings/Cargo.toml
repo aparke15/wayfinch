@@ -1,0 +1,22 @@
+[package]
+name = "wayfinch-ffi"
+description = "C bindings for the Wayfinch browser core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "wayfinch"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+wayfinch-core = { path = "../core" }
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,32 @@
+[package]
+name = "wayfinch-core"
+description = "Browser-independent decisions and encrypted Recall storage for Wayfinch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+adblock = "0.14"
+getrandom = "0.4"
+percent-encoding = "2"
+psl = "2"
+regex = "1"
+# This mode takes SQLite from our build script, never the system library.
+rusqlite = { version = "0.44", features = ["in_gecko", "functions"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tempfile.workspace = true
+thiserror = "2"
+unicode-normalization = "0.1"
+url = "2"
+zeroize.workspace = true
+
+[build-dependencies]
+cc = "1"
+sqlite3mc-src = "=207.1.0"
+
+[lints]
+workspace = true

@@ -1,0 +1,83 @@
+# sign-in and accounts
+accounts.google.com
+myaccount.google.com
+login.microsoftonline.com
+login.live.com
+appleid.apple.com
+*.okta.com
+*.auth0.com
+# webmail
+mail.google.com
+outlook.live.com
+outlook.office.com
+outlook.office365.com
+mail.yahoo.com
+mail.proton.me
+app.fastmail.com
+# chat and messaging
+web.whatsapp.com
+messages.google.com
+web.telegram.org
+discord.com/channels
+app.slack.com
+teams.microsoft.com
+messenger.com
+claude.ai
+chatgpt.com
+gemini.google.com
+t3.chat
+# documents and files
+docs.google.com
+drive.google.com
+onedrive.live.com
+*.sharepoint.com
+dropbox.com/home
+notion.so
+# banking, cards, payments
+bankofamerica.com
+chase.com
+wellsfargo.com
+citi.com
+capitalone.com
+usbank.com
+americanexpress.com
+discover.com
+ally.com
+paypal.com
+venmo.com
+# brokerage and crypto
+fidelity.com
+schwab.com
+vanguard.com
+etrade.com
+robinhood.com
+merrilledge.com
+ml.com
+coinbase.com
+# health
+mychart.*
+*.mychart.org
+mychart*.*
+*mychart*
+*patientportal*
+patient.*
+myhealth.*
+myuhc.com
+anthem.com
+aetna.com
+cigna.com
+kp.org
+labcorp.com
+questdiagnostics.com
+cvs.com/pharmacy
+walgreens.com/pharmacy
+# taxes and government accounts
+irs.gov
+ssa.gov
+id.me
+login.gov
+turbotax.intuit.com
+# password managers
+*.1password.com
+vault.bitwarden.com
+lastpass.com

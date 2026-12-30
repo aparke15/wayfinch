@@ -97,6 +97,32 @@ fn disabled_or_unreviewed_does_not_even_request_a_key() {
 }
 
 #[test]
+fn locked_keystore_cannot_trigger_key_regeneration() {
+    struct Locked;
+    impl KeySlot for Locked {
+        fn load(&self) -> io::Result<Option<Key>> {
+            Err(io::ErrorKind::PermissionDenied.into())
+        }
+        fn install_new(&mut self, _: &[u8; 32]) -> io::Result<()> {
+            panic!("a failed key read must not be treated as an empty slot")
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("recall.db");
+    for exists in [false, true] {
+        if exists {
+            drop(start(&path, &mut Slot::default()));
+        }
+        let before = fs::read(&path).ok();
+        assert!(matches!(
+            Recorder::start(&path, &mut Locked, reviewed()),
+            Err(Error::Io(_))
+        ));
+        assert_eq!(fs::read(&path).ok(), before);
+    }
+}
+
+#[test]
 fn wraps_and_reads_back_before_creating_any_database() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("recall.db");

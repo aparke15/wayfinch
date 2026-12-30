@@ -152,3 +152,30 @@ impl Store {
         Self::existing(path, &key, true)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn never_rewrite_an_unknown_encrypted_schema() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("future.db");
+        let mut key = Key::default();
+        getrandom::fill(key.as_mut()).unwrap();
+        let db = Connection::open(&path).unwrap();
+        drop(db);
+        let db = connect(&path, &key, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+        db.execute_batch("PRAGMA user_version=3; CREATE TABLE future (title TEXT);")
+            .unwrap();
+        drop(db);
+        let before = std::fs::read(&path).unwrap();
+        for writable in [false, true] {
+            assert!(matches!(
+                Store::existing(&path, &key, writable),
+                Err(Error::Schema)
+            ));
+            assert_eq!(std::fs::read(&path).unwrap(), before);
+        }
+    }
+}

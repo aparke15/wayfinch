@@ -50,7 +50,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --workspace --release --locked
 ```
 
-The [core](core/src) makes decisions without an engine. The [native interface](bindings/include/wayfinch.h) exposes appearance, network filtering and read-only Recall search. See the [integration notes](docs/core.md) for ownership, trust boundaries and the remaining work before a browser can use it.
+The [core](core/src) makes decisions without an engine. The [native interface](bindings/include/wayfinch.h) exposes appearance, network filtering and read-only Recall search. The Rust API also checks sign-in offers, fill destinations, script permissions and network destinations. See the [integration notes](docs/core.md) and [security checks](docs/security.md) for the host responsibilities and remaining work.
 
 ## License
 

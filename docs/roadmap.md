@@ -4,6 +4,8 @@
 
 Build the features that can be tested without an engine. The native browser owns frames, committed origins, user prompts, operating-system key storage and network connections. Only the browser process can supply facts that affect a permission decision.
 
+The first implementation includes [profile themes, encrypted Recall, network filtering and a native interface](core.md). The [sign-in and script checks](security.md) are ready for testing against browser signals. The rest of the phase includes native key protection, the remaining refusal tests, persistence and the sync data model.
+
 - **Recall** — Keep encrypted full-text search compatible with the early trials. Test capture exclusions, partial words, trails, closed tabs, storage limits, deletion and export. Aim for each search on 50,000 pages to take under 200 ms, including the first search.
 - **Blocking** — Decide network requests locally. Keep list updates, trust and exceptions explicit. Choose one enforcement point for desktop and Android before integrating with the engine.
 - **Saved sign-ins** — Keep secrets in the browser process. Bind fills to the committed origin and a user gesture. Recheck the destination document before releasing a value. Verify OS-wrapped keys survive reopening before writing a new store.

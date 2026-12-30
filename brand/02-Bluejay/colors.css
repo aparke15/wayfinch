@@ -1,0 +1,19 @@
+/* wayfinch · Bluejay */
+:root {
+  --wayfinch-head: #1E43BF;
+  --wayfinch-wing: #45B9FF;
+  --wayfinch-accent: #FF573D;
+  --wayfinch-detail: #FFFDF5;
+  --wayfinch-lettering: #132B73;
+  --wayfinch-background: #EAF4FF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wayfinch-head: #BEDCFF;
+    --wayfinch-wing: #5389FF;
+    --wayfinch-accent: #FF7658;
+    --wayfinch-detail: #122967;
+    --wayfinch-lettering: #F4F8FF;
+    --wayfinch-background: #101F49;
+  }
+}

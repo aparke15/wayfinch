@@ -1,0 +1,19 @@
+/* wayfinch · Fern */
+:root {
+  --wayfinch-head: #174B38;
+  --wayfinch-wing: #93C945;
+  --wayfinch-accent: #E84E29;
+  --wayfinch-detail: #FFFAEB;
+  --wayfinch-lettering: #163E30;
+  --wayfinch-background: #F1F7E7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wayfinch-head: #D3F0C4;
+    --wayfinch-wing: #82C556;
+    --wayfinch-accent: #FF8257;
+    --wayfinch-detail: #173D2A;
+    --wayfinch-lettering: #F7FFF1;
+    --wayfinch-background: #132F25;
+  }
+}

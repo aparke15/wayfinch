@@ -1,0 +1,19 @@
+/* wayfinch · Iris */
+:root {
+  --wayfinch-head: #392584;
+  --wayfinch-wing: #9375F5;
+  --wayfinch-accent: #00A88B;
+  --wayfinch-detail: #FDF9FF;
+  --wayfinch-lettering: #302061;
+  --wayfinch-background: #F3EFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wayfinch-head: #E1D9FF;
+    --wayfinch-wing: #A286FF;
+    --wayfinch-accent: #40E6BB;
+    --wayfinch-detail: #33276B;
+    --wayfinch-lettering: #FAFAFF;
+    --wayfinch-background: #231B42;
+  }
+}

@@ -1,0 +1,19 @@
+/* wayfinch · Harbor */
+:root {
+  --wayfinch-head: #053B46;
+  --wayfinch-wing: #1DC1AB;
+  --wayfinch-accent: #FF762D;
+  --wayfinch-detail: #FFF8E8;
+  --wayfinch-lettering: #063A43;
+  --wayfinch-background: #EBF9F5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wayfinch-head: #C7F7E9;
+    --wayfinch-wing: #26CBB2;
+    --wayfinch-accent: #FF8A48;
+    --wayfinch-detail: #053B46;
+    --wayfinch-lettering: #FFFCF4;
+    --wayfinch-background: #0B3541;
+  }
+}

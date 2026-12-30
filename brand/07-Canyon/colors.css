@@ -1,0 +1,19 @@
+/* wayfinch · Canyon */
+:root {
+  --wayfinch-head: #8A3225;
+  --wayfinch-wing: #F7834B;
+  --wayfinch-accent: #008887;
+  --wayfinch-detail: #FFF5DA;
+  --wayfinch-lettering: #5B261E;
+  --wayfinch-background: #FFF0E4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wayfinch-head: #FFDDC2;
+    --wayfinch-wing: #F68655;
+    --wayfinch-accent: #4DE2CC;
+    --wayfinch-detail: #69271F;
+    --wayfinch-lettering: #FFF3E9;
+    --wayfinch-background: #3D201E;
+  }
+}

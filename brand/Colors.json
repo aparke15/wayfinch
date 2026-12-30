@@ -1,0 +1,146 @@
+{
+  "Harbor": {
+    "light": {
+      "Head": "#053B46",
+      "Wing": "#1DC1AB",
+      "Beak and tick": "#FF762D",
+      "Eye and stripe": "#FFF8E8",
+      "Lettering": "#063A43",
+      "Background": "#EBF9F5"
+    },
+    "dark": {
+      "Head": "#C7F7E9",
+      "Wing": "#26CBB2",
+      "Beak and tick": "#FF8A48",
+      "Eye and stripe": "#053B46",
+      "Lettering": "#FFFCF4",
+      "Background": "#0B3541"
+    }
+  },
+  "Bluejay": {
+    "light": {
+      "Head": "#1E43BF",
+      "Wing": "#45B9FF",
+      "Beak and tick": "#FF573D",
+      "Eye and stripe": "#FFFDF5",
+      "Lettering": "#132B73",
+      "Background": "#EAF4FF"
+    },
+    "dark": {
+      "Head": "#BEDCFF",
+      "Wing": "#5389FF",
+      "Beak and tick": "#FF7658",
+      "Eye and stripe": "#122967",
+      "Lettering": "#F4F8FF",
+      "Background": "#101F49"
+    }
+  },
+  "Fern": {
+    "light": {
+      "Head": "#174B38",
+      "Wing": "#93C945",
+      "Beak and tick": "#E84E29",
+      "Eye and stripe": "#FFFAEB",
+      "Lettering": "#163E30",
+      "Background": "#F1F7E7"
+    },
+    "dark": {
+      "Head": "#D3F0C4",
+      "Wing": "#82C556",
+      "Beak and tick": "#FF8257",
+      "Eye and stripe": "#173D2A",
+      "Lettering": "#F7FFF1",
+      "Background": "#132F25"
+    }
+  },
+  "Bramble": {
+    "light": {
+      "Head": "#531D4D",
+      "Wing": "#EF4978",
+      "Beak and tick": "#FF8C2F",
+      "Eye and stripe": "#FFF4E8",
+      "Lettering": "#471941",
+      "Background": "#FDEDF3"
+    },
+    "dark": {
+      "Head": "#F8CEE6",
+      "Wing": "#F75591",
+      "Beak and tick": "#FFB056",
+      "Eye and stripe": "#571B45",
+      "Lettering": "#FFF5FB",
+      "Background": "#38132D"
+    }
+  },
+  "Iris": {
+    "light": {
+      "Head": "#392584",
+      "Wing": "#9375F5",
+      "Beak and tick": "#00A88B",
+      "Eye and stripe": "#FDF9FF",
+      "Lettering": "#302061",
+      "Background": "#F3EFFF"
+    },
+    "dark": {
+      "Head": "#E1D9FF",
+      "Wing": "#A286FF",
+      "Beak and tick": "#40E6BB",
+      "Eye and stripe": "#33276B",
+      "Lettering": "#FAFAFF",
+      "Background": "#231B42"
+    }
+  },
+  "Saffron": {
+    "light": {
+      "Head": "#28272B",
+      "Wing": "#F8B713",
+      "Beak and tick": "#F54823",
+      "Eye and stripe": "#FFF9E9",
+      "Lettering": "#252327",
+      "Background": "#FFF6DD"
+    },
+    "dark": {
+      "Head": "#FFF0C5",
+      "Wing": "#F5B918",
+      "Beak and tick": "#FF6B3F",
+      "Eye and stripe": "#2E2A27",
+      "Lettering": "#FFFDF4",
+      "Background": "#282420"
+    }
+  },
+  "Canyon": {
+    "light": {
+      "Head": "#8A3225",
+      "Wing": "#F7834B",
+      "Beak and tick": "#008887",
+      "Eye and stripe": "#FFF5DA",
+      "Lettering": "#5B261E",
+      "Background": "#FFF0E4"
+    },
+    "dark": {
+      "Head": "#FFDDC2",
+      "Wing": "#F68655",
+      "Beak and tick": "#4DE2CC",
+      "Eye and stripe": "#69271F",
+      "Lettering": "#FFF3E9",
+      "Background": "#3D201E"
+    }
+  },
+  "Graphite": {
+    "light": {
+      "Head": "#202935",
+      "Wing": "#8997A7",
+      "Beak and tick": "#285BFF",
+      "Eye and stripe": "#FFFFFF",
+      "Lettering": "#1C2530",
+      "Background": "#F2F4F7"
+    },
+    "dark": {
+      "Head": "#E3EAF2",
+      "Wing": "#8496AC",
+      "Beak and tick": "#649AFF",
+      "Eye and stripe": "#182231",
+      "Lettering": "#F9FBFF",
+      "Background": "#1C2430"
+    }
+  }
+}

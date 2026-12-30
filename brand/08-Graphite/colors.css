@@ -1,0 +1,19 @@
+/* wayfinch · Graphite */
+:root {
+  --wayfinch-head: #202935;
+  --wayfinch-wing: #8997A7;
+  --wayfinch-accent: #285BFF;
+  --wayfinch-detail: #FFFFFF;
+  --wayfinch-lettering: #1C2530;
+  --wayfinch-background: #F2F4F7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wayfinch-head: #E3EAF2;
+    --wayfinch-wing: #8496AC;
+    --wayfinch-accent: #649AFF;
+    --wayfinch-detail: #182231;
+    --wayfinch-lettering: #F9FBFF;
+    --wayfinch-background: #1C2430;
+  }
+}

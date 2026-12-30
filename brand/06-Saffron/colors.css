@@ -1,0 +1,19 @@
+/* wayfinch · Saffron */
+:root {
+  --wayfinch-head: #28272B;
+  --wayfinch-wing: #F8B713;
+  --wayfinch-accent: #F54823;
+  --wayfinch-detail: #FFF9E9;
+  --wayfinch-lettering: #252327;
+  --wayfinch-background: #FFF6DD;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wayfinch-head: #FFF0C5;
+    --wayfinch-wing: #F5B918;
+    --wayfinch-accent: #FF6B3F;
+    --wayfinch-detail: #2E2A27;
+    --wayfinch-lettering: #FFFDF4;
+    --wayfinch-background: #282420;
+  }
+}

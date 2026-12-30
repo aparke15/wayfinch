@@ -1,0 +1,19 @@
+/* wayfinch · Bramble */
+:root {
+  --wayfinch-head: #531D4D;
+  --wayfinch-wing: #EF4978;
+  --wayfinch-accent: #FF8C2F;
+  --wayfinch-detail: #FFF4E8;
+  --wayfinch-lettering: #471941;
+  --wayfinch-background: #FDEDF3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wayfinch-head: #F8CEE6;
+    --wayfinch-wing: #F75591;
+    --wayfinch-accent: #FFB056;
+    --wayfinch-detail: #571B45;
+    --wayfinch-lettering: #FFF5FB;
+    --wayfinch-background: #38132D;
+  }
+}

@@ -25,12 +25,14 @@ Private windows get no setup, and their page needs no change. Default browser ch
 
 ### Slot for a required choice
 
-B3 decides which regions need a choice screen and how it behaves. The page has an empty `#required-choice` region, controlled only by a `required` value from the browser. The prototype fills it with a labeled placeholder. It assumes just two things:
+[Launch regions](launch-regions.md) (B3) proposes one skippable picker everywhere and found no region that requires a choice screen of Wayfinch. **If the owner signs that, B5 leaves this slot out.** It stays in the prototype in case a later review finds a region that needs it. Where the picker's wording or saving rules differ here, follow B3's [decision table](launch-regions.md#decision-table-for-b5).
+
+The page has an empty `#required-choice` region, controlled only by a `required` value from the browser. The prototype fills it with a labeled placeholder. It assumes just two things:
 
 - The one-time offer of setup is kept, not spent, while a required choice is pending.
 - The browser decides when the choice is complete. Nothing in Quick setup can complete it. The pickers keep writing `kOther`, as [search choice](search-choice.md) explains.
 
-The placeholder covers the page so that the hand-off can be tried. That is not a recommendation. B3 still needs to settle whether browsing waits, whether it can be closed, what an interruption does, whether it is a page or the engine's own dialog, how policy and existing profiles are treated, and whether it affects private search.
+The placeholder covers the page so that the hand-off can be tried. That is not a recommendation. Before using the slot, someone would have to settle whether browsing waits, whether it can be closed, what an interruption does, whether it is a page or the engine's own dialog, how policy and existing profiles are treated, and whether it affects private search.
 
 ## States
 
@@ -53,7 +55,7 @@ The scenario column gives the name to use in the address.
 | Save unanswered | Saving message until the step is reopened | Done and search still work | `no-reply` |
 | Choice changed in another window | The unsaved choice is dropped, with a reason | Choose again | Covered by `check.mjs` |
 | Features in use | Actual status, including recording | Manage features | `features-on` |
-| Required choice pending | The slot | Decided by B3 | `required` |
+| Required choice pending. Not expected at launch | The slot | Undecided | `required` |
 
 After Done, one status line under the search field reports a running import and its result. It appears only in the tab where setup was closed.
 

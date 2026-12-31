@@ -1,0 +1,75 @@
+{
+  "description": "The installed file was withdrawn. The new build has a fixed one.",
+  "previous": {
+    "build": 12,
+    "modules": [
+      {
+        "target": "releases/12/blocking.dll",
+        "entry": {
+          "id": "blocking",
+          "version": "1.0.0",
+          "size": 63,
+          "sha256": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c",
+          "host": {
+            "min_build": 12,
+            "max_build": 12
+          },
+          "privileges": [
+            "network-filter"
+          ]
+        }
+      },
+      {
+        "target": "releases/12/recall.dll",
+        "entry": {
+          "id": "recall",
+          "version": "1.0.0",
+          "size": 61,
+          "sha256": "e39eebaab6a31104079686f3b65fbcdc17e1f128d02e54da7723a67251180b46",
+          "host": {
+            "min_build": 12,
+            "max_build": 12
+          },
+          "privileges": [
+            "page-read",
+            "profile-storage"
+          ]
+        }
+      }
+    ]
+  },
+  "release": {
+    "build": 13,
+    "modules": [
+      {
+        "target": "releases/13/blocking.dll",
+        "entry": {
+          "id": "blocking",
+          "version": "1.1.0",
+          "size": 63,
+          "sha256": "3423b3eb40f8a513fd5c0f94c59f8a30afdbc89db24fdface4ee57fc1b0fd217",
+          "host": {
+            "min_build": 13,
+            "max_build": 13
+          },
+          "privileges": [
+            "network-filter"
+          ]
+        }
+      }
+    ]
+  },
+  "files": [],
+  "installed": {
+    "blocking": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c"
+  },
+  "withdrawn": [
+    "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c"
+  ],
+  "expect": {
+    "refused": [],
+    "plan": {
+      "blocking": "update"
+    }
+  }
+}

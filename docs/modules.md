@@ -23,12 +23,12 @@ The [Windows preset](../windows/browser/lean.gni) leaves out several upstream fe
 
 The Windows [Features page](windows.md#optional-features) explains what each package sees, stores and keeps before you install it. Installing never turns a feature on.
 
-1. **Available.** The host knows a first-party package and can verify it. A file in a directory cannot register a new feature.
+1. **Available.** The host knows a first-party package and can verify it. A file in a directory cannot register a new feature. The proposed [module contract](module-contract.md) defines the entries.
 2. **Installed.** The application has the package and the profile has chosen to add it. The implementation stays unloaded. Other profiles retain their own choices.
 3. **Enabled.** Prepare the service before acknowledging activation. On restart, recheck the package and show a startup failure honestly. A saved preference alone cannot prove a service is running.
 4. **Authorized.** The host checks each operation. For example, enabling search gives no consent to record pages. Script review, fill approval and the browser’s current document identity still apply.
 
-Turning a feature off releases its service and stops dispatch to it. Removing it also clears the profile registration. Neither action erases personal data. A shared package may still serve other profiles. With the browser closed, [Setup can remove the shared file](distribution.md#remove-a-feature) for an installed copy. Use the Windows development tool for a portable kit.
+Turning a feature off releases its service and stops dispatch to it. Removing it also clears the profile registration. Neither action erases personal data. A shared package may still serve other profiles. With the browser closed, [Setup can remove the shared file](distribution.md#remove-a-feature) for an installed copy. Use the Windows development tool for a portable kit. The proposed [feature manager design](feature-manager.md) covers downloads, pauses and failures.
 
 `modules.json` stores a schema version and a list of `{id, enabled}` entries. An absent file means no features. Reading it has no write side effects. Keep paths, executable code, credentials and grants out of this file. The host serializes changes per profile. Duplicate IDs, unknown fields or versions and oversized files fail without overwriting the original.
 

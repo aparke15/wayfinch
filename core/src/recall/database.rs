@@ -58,9 +58,10 @@ fn connect(path: &Path, key: &[u8; 32], access: OpenFlags) -> Result<Connection>
 
 fn create(path: &Path, key: &Key) -> Result<()> {
     // Publish only a complete encrypted file. Use a rollback journal here so
-    // nothing required to read it is left behind under the temporary name.
-    let dir = path.parent().unwrap_or(Path::new("."));
-    let temp = tempfile::NamedTempFile::new_in(dir)?;
+    // nothing required to read it is left behind under the temporary name. The
+    // folder also takes away any journal that a full disk strands.
+    let dir = tempfile::tempdir_in(path.parent().unwrap_or(Path::new(".")))?;
+    let temp = tempfile::NamedTempFile::new_in(&dir)?;
     {
         let db = connect(temp.path(), key, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         db.execute_batch("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;")?;
@@ -68,14 +69,50 @@ fn create(path: &Path, key: &Key) -> Result<()> {
         db.execute_batch("COMMIT")?;
         db.close().map_err(|(_, err)| err)?;
     }
-    temp.as_file().sync_all()?;
     // Prove the persisted key opens the new file before making it visible.
     drop(Store::open_reader(temp.path(), key)?);
+    // Switch to the write-ahead log before publishing. Switching the visible file
+    // uses a rollback journal, and a crash then would block read-only opens.
+    let db = connect(temp.path(), key, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    db.execute_batch("PRAGMA journal_mode=WAL")?;
+    db.close().map_err(|(_, err)| err)?;
+    temp.as_file().sync_all()?;
     temp.persist_noclobber(path).map_err(|e| e.error)?;
     Ok(())
 }
 
+/// Keep a passing storage problem apart from data this key cannot read, so that
+/// nobody is told to give up on an index that only a busy disk kept closed.
+fn unreadable(error: rusqlite::Error) -> Error {
+    use ffi::ErrorCode::*;
+    match error.sqlite_error_code() {
+        Some(
+            DatabaseBusy | DatabaseLocked | SystemIoFailure | CannotOpen | DiskFull | OutOfMemory
+            | PermissionDenied | ReadOnly,
+        ) => Error::Sql(error),
+        _ => Error::Unreadable,
+    }
+}
+
 impl Store {
+    /// Whether anything recorded is here. A journal that outlived its index still
+    /// holds pages, and SQLite would merge it into a new file of the same name.
+    pub fn exists(path: &Path) -> io::Result<bool> {
+        if path.try_exists()? {
+            return Ok(true);
+        }
+        for suffix in ["-wal", "-journal"] {
+            let mut name = path.as_os_str().to_owned();
+            name.push(suffix);
+            match Path::new(&name).metadata() {
+                Ok(data) if data.len() > 0 => return Ok(true),
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+        }
+        Ok(false)
+    }
+
     /// Open an existing encrypted v2 database without creating or upgrading it.
     pub fn open_reader(path: &Path, key: &[u8; 32]) -> Result<Self> {
         Self::existing(path, key, false)
@@ -83,7 +120,11 @@ impl Store {
 
     pub(super) fn existing(path: &Path, key: &[u8; 32], writable: bool) -> Result<Self> {
         if !path.try_exists()? {
-            return Err(Error::Missing);
+            return Err(if Self::exists(path)? {
+                Error::Unreadable
+            } else {
+                Error::Missing
+            });
         }
         if path.metadata()?.len() == 0 {
             return Err(Error::Unreadable);
@@ -96,7 +137,7 @@ impl Store {
         let db = connect(path, key, mode)?;
         let v: i64 = db
             .query_row("PRAGMA user_version", [], |r| r.get(0))
-            .map_err(|_| Error::Unreadable)?;
+            .map_err(unreadable)?;
         if v != 2 {
             return Err(Error::Schema);
         }
@@ -104,7 +145,11 @@ impl Store {
             "SELECT p.id, t.body, v.trail_id, w.word, c.closed_at
             FROM pages p, page_text t, visits v, words w, closed_tabs c LIMIT 0",
         )
-        .map_err(|_| Error::Schema)?;
+        .map_err(|e| match e {
+            // The file is readable, but a table or column is not there.
+            rusqlite::Error::SqlInputError { .. } => Error::Schema,
+            _ => unreadable(e),
+        })?;
         db.execute_batch("PRAGMA cache_size=-65536; PRAGMA foreign_keys=ON;")?;
         if writable {
             db.execute_batch(
@@ -130,7 +175,7 @@ impl Store {
     }
 
     pub(super) fn writer(path: &Path, slot: &mut dyn KeySlot) -> Result<Self> {
-        let exists = path.try_exists()?;
+        let exists = Self::exists(path)?;
         let key = match slot.load()? {
             Some(key) => key,
             None if exists => return Err(Error::MissingKey),
@@ -147,7 +192,11 @@ impl Store {
         };
         // A crash after key installation but before the file was created
         // leaves an intact reserved slot. Reuse it on explicit opt-in.
-        if !exists {
+        if exists {
+            // Prove the key and schema read-only. Closing a writable handle merges
+            // the journal, even into a file this version cannot use.
+            drop(Self::open_reader(path, &key)?);
+        } else {
             create(path, &key)?;
         }
         Self::existing(path, &key, true)

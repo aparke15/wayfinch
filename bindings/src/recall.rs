@@ -83,7 +83,7 @@ pub unsafe extern "C" fn wayfinch_recall_open_profile(
             return None;
         }
         let file = profile.join("recall.db");
-        if !file.try_exists().ok()? {
+        if !Store::exists(&file).ok()? {
             return Some(1);
         }
         let Some(key) = WindowsKeySlot::new(profile).load().ok()? else {

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wayfinch optional modules, contract 1",
+  "description": "One module entry of a release description. The other definitions cover supplied files, saved choices and saved pauses.",
+  "$ref": "#/$defs/module_entry",
+  "$defs": {
+    "build": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "module_entry": {
+      "description": "Immutable facts about one module file. Unknown fields are refused.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "size", "sha256", "host", "privileges"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
+        "version": {
+          "description": "For people and publication checks. Clients never compare it.",
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,4})(?:\\.(?:0|[1-9][0-9]{0,4})){2}$"
+        },
+        "size": {"type": "integer", "minimum": 1, "maximum": 67108864},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "host": {
+          "description": "First and last browser build that may use this file, both included.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_build", "max_build"],
+          "properties": {"min_build": {"$ref": "#/$defs/build"}, "max_build": {"$ref": "#/$defs/build"}}
+        },
+        "privileges": {
+          "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}
+        }
+      }
+    },
+    "file": {
+      "description": "A file in a signed package manifest, or a shared file in an installed copy.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "size", "sha256"],
+      "properties": {
+        "path": {"type": "string", "maxLength": 256},
+        "size": {"type": "integer", "minimum": 0, "maximum": 1073741824},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "profile": {
+      "description": "modules.json, as core/src/modules.rs writes it today.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "installed"],
+      "properties": {
+        "version": {"const": 1},
+        "installed": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "enabled"],
+            "properties": {
+              "id": {"enum": ["blocking", "recall", "vault", "scripts"]},
+              "enabled": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "pauses": {
+      "description": "module-pauses.json, a new file beside modules.json.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "paused"],
+      "properties": {
+        "version": {"const": 1},
+        "paused": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "reason"],
+            "properties": {
+              "id": {"enum": ["blocking", "recall", "vault", "scripts"]},
+              "reason": {"enum": ["incompatible", "missing", "withdrawn"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}

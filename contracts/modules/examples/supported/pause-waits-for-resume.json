@@ -1,0 +1,70 @@
+{
+  "description": "The matching file is back after a pause. Request blocking stays paused until someone resumes it.",
+  "release": {
+    "build": 13,
+    "modules": [
+      {
+        "target": "releases/13/blocking.dll",
+        "entry": {
+          "id": "blocking",
+          "version": "1.1.0",
+          "size": 63,
+          "sha256": "3423b3eb40f8a513fd5c0f94c59f8a30afdbc89db24fdface4ee57fc1b0fd217",
+          "host": {
+            "min_build": 13,
+            "max_build": 13
+          },
+          "privileges": [
+            "network-filter"
+          ]
+        }
+      }
+    ]
+  },
+  "files": [],
+  "shared": [
+    {
+      "path": "browser/wayfinch-modules/blocking.dll",
+      "size": 63,
+      "sha256": "3423b3eb40f8a513fd5c0f94c59f8a30afdbc89db24fdface4ee57fc1b0fd217"
+    }
+  ],
+  "withdrawn": [],
+  "profile": {
+    "version": 1,
+    "installed": [
+      {
+        "id": "blocking",
+        "enabled": false
+      }
+    ]
+  },
+  "pauses": {
+    "version": 1,
+    "paused": [
+      {
+        "id": "blocking",
+        "reason": "missing"
+      }
+    ]
+  },
+  "expect": {
+    "refused": [],
+    "modules": {
+      "blocking": {
+        "profile": "off",
+        "pause": "missing",
+        "file": "ready",
+        "supply": "download",
+        "start": false
+      },
+      "recall": {
+        "profile": "absent",
+        "pause": null,
+        "file": "none",
+        "supply": "none",
+        "start": false
+      }
+    }
+  }
+}

@@ -1,0 +1,553 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Write the notice files that travel with one local Wayfinch kit, offline.
+
+The kit decides what is described: the packages it holds, the engine credits
+inside its own resources and the runtime files beside the browser. The Rust
+inventory comes from notices.py. Nothing here decides that a kit may be shared.
+"""
+
+import argparse
+import html
+import json
+import mmap
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import textwrap
+import tomllib
+
+import notices
+import packages
+
+NoticeError = notices.NoticeError
+ROOT = notices.ROOT
+FONT_LICENSE = ROOT / "brand" / "Plus Jakarta Sans licence.txt"
+SAFE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\.(?:txt|html)")
+STATUS = "RELEASE STATUS: NOT CLEARED. This tool cannot clear a release."
+
+# The resource number belongs to the engine this repository targets. The page's
+# own content is checked too, so a renumbered engine stops the run.
+CREDITS_RESOURCE = 27051
+CREDITS_TITLE = re.compile(rb'<span class="title">(.*?)</span>', re.S)
+
+# Source folder names that only a build computer's absolute path would show.
+BUILD_PATH = re.compile(
+    rb":[\\/]+(?:Users[\\/]+[^\\/\x00-\x1f]{1,40}[\\/]|[\w.-]+[\\/]+(?:[\w.-]+[\\/]+){0,6}?src[\\/]+"
+    rb"(?:base|brave|chrome|components|content|out|services|third_party|wayfinch)[\\/])", re.I)
+CRATE_PATH = re.compile(rb"(?:index\.crates\.io-[0-9a-f]+|/crates)[\\/]+([\w.+-]+)[\\/]")
+RUSTC_PATH = re.compile(rb"rustc[\\/]([0-9a-f]{40})")
+SQLITE_ID = re.compile(rb"20\d\d-\d\d-\d\d \d\d:\d\d:\d\d [0-9a-f]{64}")
+
+# Vulkan developer files. The engine credits have no entry of their own for
+# either one. The terms are those in the pinned engine's README.chromium files.
+VULKAN_TOOLS = {
+    "VkLayer_khronos_validation.dll": "Vulkan validation layer (upstream declares Apache-2.0, MIT and BSL-1.0)",
+    "VkICD_mock_icd.dll": "Vulkan mock driver (upstream declares Apache-2.0)",
+}
+# This component's notice follows the line that notices.py uses to find it.
+EXCERPT_MARKERS = {"ChaCha20 reference code": "chacha-merged.c version 20080118"}
+
+
+def paragraph(text, indent=""):
+    return textwrap.fill(text, 88, initial_indent=indent, subsequent_indent=" " * len(indent),
+                         break_long_words=False, break_on_hyphens=False)
+
+
+def bullets(items):
+    return [paragraph(item, "- ") for item in items] or ["None."]
+
+
+def heading(text):
+    return ["", text, "=" * len(text), ""]
+
+
+def plain(data):
+    return data.decode("utf-8-sig", "replace").replace("\r\n", "\n").strip("\n")
+
+
+def required(path, purpose):
+    if not path.is_file():
+        raise NoticeError(f"Missing {path.name}: {purpose}")
+    return path
+
+
+# Reading the kit
+
+def read_kit(kit):
+    """Return {artifact: DLL bytes} after matching every library to the catalog."""
+    try:
+        pins = json.loads(required(kit / "catalog.json", "this is not a complete kit").read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise NoticeError("catalog.json is not readable") from exc
+    if not isinstance(pins, dict) or "base" not in pins or pins.keys() - notices.DLLS.keys():
+        raise NoticeError("catalog.json does not list a base and known packages")
+    present = {path.name for path in (kit / "packages").glob("*")}
+    unknown = present - {Path(notices.DLLS[name]).name for name in pins if name != "base"}
+    if unknown:
+        raise NoticeError("The kit holds packages missing from its catalog: " + ", ".join(sorted(unknown)))
+    libraries = {}
+    for name in notices.DLLS:
+        if name in pins:
+            data = required(kit / notices.DLLS[name], "the catalog lists it").read_bytes()
+            if notices.sha256(data) != pins[name]:
+                raise NoticeError(f"{notices.DLLS[name]} does not match catalog.json")
+            libraries[name] = data
+    browser = kit / "browser"
+    for name in ("wayfinch.exe", "chrome.dll", "resources.pak"):
+        required(browser / name, "stage the browser into the kit first")
+    if packages.digest(required(browser / "wayfinch.dll", "stage the browser first")) != pins["base"]:
+        raise NoticeError("The staged browser and the kit have different base builds")
+    return libraries
+
+
+def pak_resource(data, wanted):
+    """Read one entry of a version 5 Chromium resource pack."""
+    try:
+        version, _, count, _ = struct.unpack_from("<IB3xHH", data)
+        if version != 5:
+            raise NoticeError(f"resources.pak has unsupported version {version}")
+        for index in range(count):
+            number, start = struct.unpack_from("<HI", data, 12 + 6 * index)
+            if number == wanted:
+                end = struct.unpack_from("<HI", data, 18 + 6 * index)[1]
+                if not start <= end <= len(data):
+                    raise NoticeError("resources.pak is damaged")
+                return data[start:end]
+    except struct.error as exc:
+        raise NoticeError("resources.pak is damaged") from exc
+    raise NoticeError(f"resources.pak has no resource {wanted}. Check the engine's credits resource number.")
+
+
+def unbrotli(data):
+    try:
+        import brotli
+    except ImportError:
+        tool = shutil.which("brotli")
+        if not tool:
+            raise NoticeError("Reading the engine credits needs Python's brotli module or a brotli command") from None
+        result = subprocess.run([tool, "-d", "-c"], input=data, capture_output=True)
+        if result.returncode:
+            raise NoticeError("The engine credits could not be decompressed") from None
+        return result.stdout
+    try:
+        return brotli.decompress(data)
+    except brotli.error as exc:
+        raise NoticeError("The engine credits could not be decompressed") from exc
+
+
+def engine_credits(pak):
+    """Return the credits page this browser shows, or None for the sample page."""
+    page = pak_resource(pak, CREDITS_RESOURCE)
+    if page[:2] == b"\x1e\x9b":  # Chromium's marker, then a 48-bit length
+        size = int.from_bytes(page[2:8], "little")
+        page = unbrotli(page[8:])
+        if len(page) != size:
+            raise NoticeError("The engine credits have the wrong length")
+    if b"<title>Credits</title>" not in page:
+        raise NoticeError("The expected resource is not the credits page. Check the engine's resource numbers.")
+    return page if CREDITS_TITLE.search(page) else None
+
+
+def version_field(data, key):
+    """Read one string from a Windows version resource without loading the file."""
+    marker = (key + "\0").encode("utf-16-le")
+    start = data.rfind(marker)
+    if start < 0:
+        return ""
+    text = data[start + len(marker):start + len(marker) + 200].decode("utf-16-le", "replace")
+    return text.lstrip("\0").split("\0")[0].strip()
+
+
+def has_signature(data):
+    """Tell whether a 64-bit PE file has any signature data. This does not verify it."""
+    try:
+        header = struct.unpack_from("<I", data, 60)[0]
+        if data[header:header + 4] != b"PE\0\0" or struct.unpack_from("<H", data, header + 24)[0] != 0x20B:
+            return None
+        return struct.unpack_from("<II", data, header + 24 + 112 + 8 * 4)[1] > 0
+    except struct.error:
+        return None
+
+
+def scan_runtime(kit):
+    """Collect facts about the shipped files without running any of them."""
+    found = {"paths": [], "microsoft": [], "vulkan": [], "codecs": [], "ffmpeg": False, "engine": [],
+             "signed": None, "company": "", "files": 0}
+    major = next((path.name.split(".")[0] for path in sorted((kit / "browser").glob("*.manifest"))), "")
+    paths = [kit / notices.DLLS[name] for name in notices.DLLS if (kit / notices.DLLS[name]).is_file()]
+    paths += [path for path in sorted((kit / "browser").rglob("*")) if path.is_file()]
+    for path in paths:
+        relative = path.relative_to(kit).as_posix()
+        found["files"] += 1
+        if not path.stat().st_size:
+            continue
+        with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            if BUILD_PATH.search(data):
+                found["paths"].append(relative)
+            if path.suffix.lower() not in (".dll", ".exe"):
+                continue
+            company = version_field(data, "CompanyName")
+            if company == "Microsoft Corporation":
+                found["microsoft"].append((path.name, version_field(data, "FileVersion"), packages.digest(path)))
+            if path.name in VULKAN_TOOLS:
+                found["vulkan"].append(path.name)
+            if path.name == "ffmpeg.dll":
+                found["ffmpeg"] = True
+                found["codecs"] = [name for name in ("h264", "aac") if data.find(name.encode() + b"\0") >= 0]
+            if path.name == "wayfinch.exe":
+                found["signed"], found["company"] = has_signature(data), company
+            if path.name == "chrome.dll" and major.isdigit():
+                pattern = rb"(?<![\d.])" + major.encode() + rb"\.0\.\d{4,5}\.\d+(?![\d.])"
+                found["engine"] = sorted({match.decode() for match in re.findall(pattern, data)})
+    return found
+
+
+# Matching the inventory to the kit
+
+def check_binary(report, data, commit, amalgamation):
+    """Compare names the compiler left in a DLL with the inventory describing it."""
+    dll = report["dll"]
+    commits = {match.decode() for match in RUSTC_PATH.findall(data)}
+    if commits - {commit}:
+        raise NoticeError(f"{dll} was built by a different Rust toolchain. Use the one that built the kit.")
+    named = {match.decode() for match in CRATE_PATH.findall(data)}
+    unknown = named - {f"{crate['name']}-{crate['version']}" for crate in report["crates"]}
+    if unknown:
+        raise NoticeError(f"{dll} contains crates missing from this checkout's inventory: "
+                          + ", ".join(sorted(unknown)) + ". Use the sources that built the kit.")
+    evidence = [f"The DLL names Rust compiler commit {commit}, the same as the installed toolchain." if commits
+                else "OPEN: The DLL names no Rust compiler, so its toolchain is unconfirmed.",
+                f"The DLL names {len(named)} crate versions in its text. All are in the list below. "
+                "Most crates leave no such trace, so this supports the list without proving it."]
+    if amalgamation is not None:
+        ids = set(SQLITE_ID.findall(data))
+        if not ids or any(item not in amalgamation for item in ids):
+            raise NoticeError(f"{dll} was not built from the SQLite source in Cargo's cache")
+        evidence.append("The DLL's SQLite source ID appears in the SQLite source quoted below.")
+    return evidence
+
+
+def verify_crate(crate, directory):
+    """Match the files we quote to the crate archive that Cargo.lock pins."""
+    archive = directory.parents[2] / "cache" / directory.parent.name / f"{directory.name}.crate"
+    if crate["source"] != "crates.io" or not archive.is_file():
+        return False
+    if packages.digest(archive) != crate["checksum"]:
+        raise NoticeError(f"The cached archive of {crate['name']} does not match Cargo.lock")
+    names = [text["file"] for text in crate["texts"]]
+    if crate["role"] == "native" and crate["components"]:
+        names.append(notices.SQLITE_FILE)
+    with tarfile.open(archive) as bundle:
+        for name in names:
+            try:
+                member = bundle.extractfile(f"{directory.name}/{name}")
+            except KeyError:
+                member = None
+            if member is None or member.read() != (directory / name).read_bytes():
+                raise NoticeError(f"{name} in the unpacked {crate['name']} differs from its pinned archive")
+    return True
+
+
+def excerpts(crate, source):
+    """Quote each compiled component's own comment, found by notices.py's markers."""
+    lines = source.decode("utf-8").splitlines()
+    markers = {component: marker for component, marker, _, _ in notices.SQLITE_PARTS} | EXCERPT_MARKERS
+    for part in filter(lambda item: item["compiled"], crate["components"] or ()):
+        marker = markers[part["component"]]
+        first = last = next(number for number, line in enumerate(lines) if marker in line)
+        while "/*" not in lines[first]:
+            first -= 1
+        while "*/" not in lines[last]:
+            last += 1
+        yield part, "\n".join(lines[first:last + 1])
+
+
+class Texts:
+    """Number each distinct license text once per file."""
+
+    def __init__(self):
+        self.entries = {}
+
+    def add(self, text, owner):
+        entry = self.entries.setdefault(text, (len(self.entries) + 1, []))
+        if owner not in entry[1]:
+            entry[1].append(owner)
+        return entry[0]
+
+    def render(self):
+        for text, (number, owners) in self.entries.items():
+            yield from ("", "-" * 88, f"[{number}]", paragraph("From: " + "; ".join(owners)), "", text)
+
+
+def standard_texts(crate, texts, shared, folder, credits_ids):
+    """Point to a full standard text when a crate leaves out one that it needs."""
+    if crate["texts_cover_license"]:
+        return
+    note = "The crate leaves it out, along with any copyright line it should have."
+    for name in crate["texts_missing"]:
+        source = folder / f"{name}.txt"
+        # Prefer the toolchain's neutral copy. Another crate's file may name
+        # that crate's copyright holder.
+        if re.fullmatch(r"[\w.-]+", name) and source.is_file():
+            number = texts.add(plain(source.read_bytes()), f"standard {name} text from the Rust toolchain")
+            yield f"Standard {name} text: see [{number}]. {note}"
+        elif name in shared:
+            yield f"{name} text from another crate: see [{shared[name]}]. {note}"
+        elif name in credits_ids:
+            yield f"{name} text: another project's entry in engine-credits.html has one. {note}"
+        else:
+            yield f"OPEN: no {name} text was found locally."
+
+
+def library_notice(report, data, manifests, tools, lock, commit, licenses, credits_ids):
+    """Describe one DLL. Return its text and the points that stay open."""
+    shipped = [crate for crate in report["crates"] if crate["role"] != "build"]
+    macros = [crate for crate in report["crates"] if crate["role"] == "build" and crate["proc_macro"]]
+    folders = {(crate["name"], crate["version"]):
+               Path(manifests[crate["name"], crate["version"]]["manifest_path"]).parent
+               for crate in shipped + macros}
+    native = next((crate for crate in shipped if crate["role"] == "native"), None)
+    source = (folders[native["name"], native["version"]] / notices.SQLITE_FILE).read_bytes() if native else None
+    evidence = check_binary(report, data, commit, source)
+    texts, shared, rows, unverified = Texts(), {}, {}, []
+    for crate in shipped + macros:
+        key = crate["name"], crate["version"]
+        ours = crate["source"] == "this repository"
+        if not ours and not verify_crate(crate, folders[key]):
+            unverified.append(f"{key[0]} {key[1]}")
+        numbers = []
+        for item in crate["texts"]:
+            raw = (ROOT if ours else folders[key]) / item["file"]
+            number = texts.add(plain(raw.read_bytes()), f"{key[0]} {key[1]} ({Path(item['file']).as_posix()})")
+            numbers.append(number)
+            for name in item["identified"]:
+                shared.setdefault(name, number)
+        rows[key] = numbers
+
+    def describe(crate):
+        key = crate["name"], crate["version"]
+        yield f"{key[0]} {key[1]}"
+        yield f"    Declared license: {crate['license'] or 'none'}"
+        authors = ", ".join(re.sub(r"\s*<[^>]*>", "", name) for name in manifests[key].get("authors") or ())
+        if authors:
+            yield paragraph(f"Authors: {authors}", "    ")
+        link = manifests[key].get("repository") or manifests[key].get("homepage")
+        if link:
+            yield f"    Source: {link}"
+        yield "    Texts: " + (", ".join(f"[{number}]" for number in rows[key]) or "none in the crate")
+        for line in standard_texts(crate, texts, shared, licenses, credits_ids):
+            yield paragraph(line, "    ")
+
+    gaps = [f"{crate['name']} {crate['version']}: {gap}" for crate in shipped for gap in crate["gaps"]]
+    if unverified:
+        gaps.append("No pinned archive was available to confirm the files quoted from: " + ", ".join(unverified) + ".")
+    if evidence[0].startswith("OPEN"):
+        gaps.append(evidence[0][6:])
+    lines = [f"Third-party notices for {report['dll']}", STATUS, "",
+             f"SHA-256: {notices.sha256(data)}",
+             f"Built selection: wayfinch-ffi with {', '.join(report['features']) or 'no optional features'}, "
+             f"{notices.TARGET}",
+             f"Toolchain: {tools['rustc']}", f"Cargo.lock SHA-256: {lock}"]
+    lines += heading("How this list was checked") + bullets(evidence)
+    lines += heading("Open points") + bullets(gaps)
+    lines += heading("Crates selected for this DLL")
+    lines += [paragraph("The linker may drop unused code. A declared license is the author's own metadata. "
+                        "Numbers point to the texts at the end."), ""]
+    for crate in shipped:
+        lines += [*describe(crate), ""]
+    if macros:
+        lines += heading("Compile-time macros")
+        lines += [paragraph("These crates are not linked, but the code they generate can be."), ""]
+        for crate in macros:
+            lines += [*describe(crate), ""]
+    if any(crate["name"] == "psl" for crate in shipped):
+        lines += heading("Public Suffix List data")
+        lines += [paragraph("The psl crate embeds rules generated from the Public Suffix List, "
+                            "https://publicsuffix.org/list/. The crate has no notice for that data. The copy of the "
+                            "list in the browser engine's source is marked Mozilla Public License 2.0. That text is "
+                            "in wayfinch-license.txt.")]
+    if native:
+        lines += heading("Native code: SQLite3 Multiple Ciphers")
+        lines += [paragraph("The DLL includes this C source. Each notice is quoted from the source file, with its "
+                            "line number and the terms recorded during review."), ""]
+        for part, text in excerpts(native, source):
+            lines += [f"{part['component']} (line {part['line']})", paragraph(f"Recorded terms: {part['note']}."),
+                      "", textwrap.indent(text, "    "), ""]
+    comments = [(crate["name"], item) for crate in shipped for item in crate["attributions"]]
+    if comments:
+        lines += heading("Other attributions found in source comments")
+        lines += [paragraph("Some may sit in code this build leaves out. The search is not exhaustive."), ""]
+        lines += [paragraph(f"{name}, {item['file']}: {item['text']}", "- ") for name, item in comments]
+    lines += heading("License and notice texts") + [*texts.render()]
+    return "\n".join(lines) + "\n", gaps
+
+
+# Writing the folder
+
+def release_check(libraries, gaps, credits, runtime):
+    """List what remains open. There is deliberately no passing result."""
+    sections = [("Rust packages", [f"{notices.DLLS[name]}: {gap}" for name in libraries for gap in gaps[name]])]
+    engine = ["engine-credits.html is the engine's generated list. It can name projects this build leaves out, "
+              "and nobody has compared it with the shipped files."]
+    if credits is None:
+        engine = ["This browser contains only Chromium's sample credits page. Build it with "
+                  "generate_about_credits = true and restage the kit."]
+    if runtime["vulkan"]:
+        engine.append("The kit includes Vulkan developer files without their own entry in the engine credits: "
+                      + "; ".join(f"{name}, {VULKAN_TOOLS[name]}" for name in runtime["vulkan"])
+                      + ". Leave them out after testing, or add their notices.")
+    if runtime["ffmpeg"]:
+        engine.append("The kit includes ffmpeg.dll. Review the LGPL source and replacement conditions for that file."
+                      + (" Its license texts are under ffmpeg in engine-credits.html." if credits is not None else ""))
+    if runtime["codecs"]:
+        engine.append("ffmpeg.dll contains the codec names " + " and ".join(runtime["codecs"])
+                      + ". Review codec patent licensing separately from the copyright notices.")
+    sections.append(("Browser engine", engine))
+    microsoft = [f"{name}, version {version or 'unknown'}, SHA-256 {digest}"
+                 for name, version, digest in runtime["microsoft"]]
+    if microsoft:
+        microsoft.insert(0, "These files identify Microsoft Corporation as their publisher. Confirm that the Visual "
+                            "Studio and Windows SDK terms allow each one to be redistributed, and leave out any "
+                            "that only support debugging.")
+    else:
+        microsoft = ["No Microsoft runtime was found. The Wayfinch libraries need VCRUNTIME140.dll and the "
+                     "Universal C Runtime from somewhere."]
+    sections.append(("Microsoft files", microsoft))
+    privacy = ["No build computer path was recognized. The search covers common path shapes in plain text only."]
+    if runtime["paths"]:
+        privacy = ["These files contain an absolute path from a build computer, which can reveal an account or "
+                   "project name: " + ", ".join(runtime["paths"])
+                   + ". Rebuild with path remapping. Do not edit finished files."]
+    sections.append(("Private build details", privacy))
+    identity = []
+    if runtime["signed"] is not True:
+        identity.append("wayfinch.exe has no signature data." if runtime["signed"] is False
+                        else "The signature state of wayfinch.exe could not be read.")
+    if runtime["company"]:
+        identity.append(f"The version details of wayfinch.exe name \"{runtime['company']}\" as the company. "
+                        "Review product naming and trademarks.")
+    identity.append("Publish or offer the exact source for the MPL-covered files, including changes to Brave files, "
+                    "and tell recipients where it is. This tool does not check that the source is available.")
+    identity.append("Anything added after this kit, such as an installer or launcher, needs its own review.")
+    sections.append(("Distribution", identity))
+    lines = ["Release check", STATUS, "",
+             paragraph("These points were found automatically or recorded during source review. An empty section "
+                       "would not mean the kit is ready. Someone still has to review the finished download.")]
+    for title, items in sections:
+        lines += heading(title) + bullets(items)
+    return "\n".join(lines) + "\n"
+
+
+def overview(libraries, credits, runtime, tools, lock, names):
+    optional = [name for name in packages.MODULES if name in libraries]
+    lines = ["Wayfinch notices", STATUS, "",
+             paragraph("Wayfinch is an independent browser built from Brave Core and Chromium. Its own source is "
+                       "under the Mozilla Public License 2.0, in wayfinch-license.txt.")]
+    lines += heading("Files") + bullets(names)
+    lines += heading("Source and credits") + bullets([
+        "Wayfinch: https://github.com/aparke15/wayfinch",
+        "Brave Core, Mozilla Public License 2.0: https://github.com/brave/brave-core",
+        "Chromium and its libraries: https://source.chromium.org/chromium",
+        "Wayfinch's wordmark uses outlines from Plus Jakarta Sans, under the SIL Open Font License.",
+        "In the browser, open chrome://credits for the engine's list."
+        + ("" if credits is not None else " This build shows only a sample page there."),
+    ])
+    lines += heading("What these files describe") + [
+        f"Optional packages in this kit: {', '.join(optional) or 'none'}",
+        f"Chromium version found in chrome.dll: {', '.join(runtime['engine']) or 'not found'}",
+        f"Engine credits: {len(CREDITS_TITLE.findall(credits)) if credits is not None else 0} entries",
+        f"Kit files examined: {runtime['files']}",
+        f"Rust toolchain: {tools['rustc']}", f"Cargo.lock SHA-256: {lock}", ""]
+    lines += [f"{notices.DLLS[name]}\n    SHA-256 {notices.sha256(data)}" for name, data in libraries.items()]
+    lines += ["", paragraph("The DLLs match the kit's catalog. Their crate lists come from the source checkout and "
+                            "were compared with names left in each DLL. That comparison cannot prove a match for "
+                            "every crate. Quoted texts keep their wording. Line endings, blank ends and indentation may differ.")]
+    return "\n".join(lines) + "\n"
+
+
+def collect(kit):
+    """Return every output file as {name: bytes} without writing anything."""
+    libraries = read_kit(kit)
+    lock_file = ROOT / "Cargo.lock"
+    lock = required(lock_file, "it pins the crates").read_bytes()
+    checksums = {(package["name"], package["version"]): package.get("checksum")
+                 for package in tomllib.loads(lock.decode("utf-8"))["package"]}
+    script = (ROOT / "core" / "build.rs").read_bytes().replace(b"\r\n", b"\n")
+    reviewed = notices.sha256(script) == notices.CORE_BUILD_SHA256
+    tools = notices.toolchain()
+    commit = re.search(r"^commit-hash: (\w+)$", notices.run("rustc", "-vV"), re.M)
+    sysroot = Path(notices.run("rustc", "--print", "sysroot").strip())
+    documents = sysroot / "share" / "doc" / "rust"
+    library = required(documents / "COPYRIGHT-library.html", "the Rust standard library's notices").read_bytes()
+    credits = engine_credits((kit / "browser" / "resources.pak").read_bytes())
+    known = set(notices.identify(html.unescape(credits.decode("utf-8")).encode())) if credits else set()
+    runtime = scan_runtime(kit)
+
+    files = {"wayfinch-license.txt": required(ROOT / "LICENSE", "Wayfinch's own license").read_bytes(),
+             "plus-jakarta-sans-license.txt": required(FONT_LICENSE, "the wordmark font's license").read_bytes(),
+             "rust-standard-library.html": library}
+    about = ["release-check.txt: what still needs review before anyone shares this build",
+             "wayfinch-license.txt: Mozilla Public License 2.0, for Wayfinch and Brave Core",
+             "plus-jakarta-sans-license.txt: SIL Open Font License, for the wordmark",
+             "rust-standard-library.html: notices for the Rust standard library in every Wayfinch DLL"]
+    if credits is not None:
+        files["engine-credits.html"] = credits
+        about.append("engine-credits.html: the credits page copied from this browser, with license texts")
+    gaps, inspected, digest = {}, {}, notices.sha256(lock)
+    for name, data in libraries.items():
+        report = notices.inventory(name, checksums, reviewed, inspected)
+        text, gaps[name] = library_notice(report, data, notices.metadata(name), tools, digest,
+                                          commit and commit[1], documents / "licenses", known)
+        files[f"{name}-notices.txt"] = text.encode("utf-8")
+        about.append(f"{name}-notices.txt: crates, native code and license texts for {notices.DLLS[name]}")
+    if lock_file.read_bytes() != lock:
+        raise NoticeError("Cargo.lock changed during the run. Run it again.")
+    files["release-check.txt"] = release_check(libraries, gaps, credits, runtime).encode("utf-8")
+    files["readme.txt"] = overview(libraries, credits, runtime, tools, digest, about).encode("utf-8")
+    cargo = os.environ.get("CARGO_HOME") or Path.home() / ".cargo"
+    notices.check_private(files, [ROOT, Path.home(), kit.resolve(), Path(cargo).resolve(), sysroot])
+    return files
+
+
+def write_notices(kit: Path, destination: Path) -> None:
+    """Write flat .txt and .html notices for a kit into a new or empty directory."""
+    kit, destination = Path(kit), Path(destination)
+
+    def check():
+        if destination.is_symlink() or destination.exists() and (
+                not destination.is_dir() or any(destination.iterdir())):
+            raise NoticeError(f"{destination.name} must be a new or empty directory")
+
+    check()
+    files = collect(kit)
+    if not all(SAFE_NAME.fullmatch(name) for name in files):
+        raise NoticeError("Unsafe output name")
+    check()
+    destination.mkdir(parents=True, exist_ok=True)
+    for name, data in sorted(files.items()):
+        with (destination / name).open("xb") as file:
+            file.write(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("kit", type=Path, help="Kit with catalog.json, wayfinch.dll, packages and browser")
+    parser.add_argument("destination", type=Path, help="New or empty directory")
+    args = parser.parse_args()
+    try:
+        write_notices(args.kit, args.destination)
+    except (NoticeError, OSError) as exc:
+        sys.exit(f"distribution_notices: {exc}")
+    sizes = {path.name: path.stat().st_size for path in args.destination.iterdir()}
+    for name, size in sorted(sizes.items()):
+        print(f"{size:>9,}  {name}")
+    print("Read release-check.txt. The kit is not cleared for release.")
+
+
+if __name__ == "__main__":
+    main()

@@ -11,12 +11,26 @@ publish.workspace = true
 name = "wayfinch"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
+[features]
+default = []
+blocking = ["wayfinch-core/blocking"]
+recall = ["wayfinch-core/recall", "dep:tempfile", "dep:windows-sys", "dep:zeroize"]
+
 [dependencies]
-wayfinch-core = { path = "../core" }
+wayfinch-core = { path = "../core", default-features = false }
 serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+tempfile = { workspace = true, optional = true }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography"], optional = true }
+zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[[example]]
+name = "windows_recall"
+required-features = ["recall"]
 
 [lints]
 workspace = true

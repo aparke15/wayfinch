@@ -1,0 +1,239 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+:root {
+  --paper: var(--tint);
+  color-scheme: light dark;
+  --page-ink: var(--ink);
+  --muted: color-mix(in srgb, var(--ink) 78%, var(--paper));
+  --edge: color-mix(in srgb, var(--ink) 60%, var(--paper));
+  --field: light-dark(color-mix(in srgb, white 72%, var(--paper)), color-mix(in srgb, white 7%, var(--paper)));
+  font: 1rem/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+:root[data-mode="light"] { color-scheme: light; }
+:root[data-mode="dark"] { color-scheme: dark; }
+
+/* Wait briefly for the saved appearance so another palette does not flash first.
+   The page still appears if the host is slow. */
+:root:not([data-ready]) body { animation: wait .4s step-end; }
+@keyframes wait { from { opacity: 0; } to { opacity: 1; } }
+
+* { box-sizing: border-box; }
+body, h1, h2, p, fieldset { margin: 0; }
+body { height: 100vh; display: flex; flex-direction: column; }
+
+header { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 16px 20px 0; }
+main {
+  flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center;
+  max-width: 860px;
+  margin-left: clamp(0px, 7vw, 150px);
+  padding: 24px clamp(20px, 4vw, 48px) 32px;
+}
+/* The artwork has built-in space before the finch. Line its edge up with the field. */
+h1 img { display: block; width: clamp(220px, 32vw, 380px); height: auto; translate: -1.8% 0; }
+
+button, input { font: inherit; color: inherit; }
+button {
+  flex: none; min-height: 44px; padding: 8px 20px; border: 2px solid transparent; border-radius: 22px;
+  background: var(--head); color: var(--detail); font-weight: 650; cursor: pointer;
+}
+button:hover { background: color-mix(in srgb, var(--head) 86%, var(--wing)); }
+button.quiet, button.plain { background: transparent; color: var(--ink); }
+button.quiet { border-color: var(--edge); }
+button.quiet:hover, button.plain:hover { background: var(--field); border-color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#setup-button { margin-right: auto; }
+#private-window { padding-inline: 12px; }
+/* The tooltip and accessible description keep the shortcut when space is short. */
+#private-shortcut { display: none; margin-left: 10px; font-weight: 400; white-space: nowrap; }
+@media (min-width: 800px) {
+  #private-shortcut:not(:empty) { display: inline-block; }
+}
+
+#search {
+  display: flex; align-items: center; gap: 8px; margin-top: 28px; padding: 6px;
+  background: var(--field); border: 2px solid var(--edge); border-radius: 32px;
+}
+#search:focus-within { border-color: var(--ink); }
+#search:has(#query:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+#query {
+  flex: 1; min-width: 0; height: 48px; padding: 0 8px 0 18px;
+  border: 0; outline: 0; background: transparent; font-size: 1.125rem;
+}
+#query::placeholder { color: var(--muted); opacity: 1; }
+#go { min-height: 48px; min-width: 64px; border-radius: 24px; }
+kbd {
+  min-width: 28px; padding: 2px 8px; border: 1px solid var(--edge); border-radius: 7px;
+  color: var(--muted); font: inherit; font-size: .875rem; text-align: center;
+}
+#search:focus-within kbd, #query:not(:placeholder-shown) + kbd { display: none; }
+#navigation-status:not(:empty) { margin: 10px 24px 0; }
+
+#installable {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px 32px;
+  margin-top: 28px; padding-left: 26px;
+}
+h2 { font-size: 1rem; line-height: 1.5; font-weight: 650; }
+#installable p, #appearance-status { color: var(--muted); }
+#feature-choice { display: none; }
+
+#welcome {
+  margin: 24px 0 0; padding: 20px 24px;
+  border-block: 1px solid color-mix(in srgb, var(--ink) 23%, var(--paper));
+}
+.intro { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+#welcome-title { font-size: 1.375rem; line-height: 1.25; letter-spacing: -.025em; }
+.intro p { margin-top: 6px; color: var(--muted); }
+#dismiss-welcome { margin-top: -8px; padding-inline: 12px; }
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.options button {
+  text-align: left; border-radius: 16px; border: 1px solid transparent;
+  display: flex; align-items: center; gap: 12px; background: var(--field);
+  padding: 12px 16px; overflow-wrap: anywhere;
+}
+.options button::after {
+  content: ''; width: 7px; height: 7px; margin-left: auto; flex: none;
+  border: solid currentColor; border-width: 2px 2px 0 0; rotate: 45deg;
+}
+.options .value { display: block; font-size: .9375rem; color: var(--muted); font-weight: 400; }
+.options svg, .swatch { display: block; flex: none; width: 26px; height: 26px; }
+.options svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+.swatch {
+  border-radius: 50%; background: conic-gradient(from 40deg, var(--wing) 40%, var(--head) 40% 75%, var(--accent) 75%);
+  forced-color-adjust: none;
+}
+#welcome-search[aria-expanded="true"] { border-color: var(--edge); }
+#welcome-search::after { rotate: 135deg; translate: 0 -2px; }
+#welcome-search[aria-expanded="true"]::after { rotate: -45deg; translate: 0 2px; }
+
+#search-choice { margin-top: 20px; scroll-margin-block: 16px; overflow-wrap: anywhere; }
+#engines legend { margin: 0; }
+#engines p, #engine-status { color: var(--muted); font-size: .9375rem; }
+#engines .choices { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); margin-top: 12px; }
+#engines .choices:empty { display: none; }
+#engines label {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 14px;
+  border: 1px solid var(--edge); border-radius: 14px; text-align: left;
+}
+#engines label:hover { background: var(--field); border-color: var(--ink); }
+#engines label:has(:checked) { background: var(--field); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+#engines label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+#engines input {
+  position: static; flex: none; width: 18px; height: 18px; opacity: 1; outline: 0; accent-color: var(--ink);
+}
+#engines label span { min-width: 0; font-size: 1rem; }
+#engines .value { font-size: .875rem; font-weight: 400; color: var(--muted); }
+#engine-status:not(:empty) { margin-top: 12px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.actions button { max-width: 100%; }
+.actions button:disabled { background: transparent; color: var(--muted); border: 2px dashed var(--edge); cursor: default; }
+#search-settings { padding-inline: 12px; text-decoration: underline; text-underline-offset: 4px; }
+/* While a choice is being saved, these stay focusable but do nothing. */
+#welcome button[aria-disabled="true"] { background: transparent; color: var(--muted); cursor: default; }
+#welcome #apply-engine[aria-disabled="true"] { border: 2px dashed var(--edge); }
+#engines label:has([aria-disabled="true"]), #engines [aria-disabled="true"] { cursor: default; }
+/* Line the text up when this is the only action. */
+#cancel-engine[hidden] + #search-settings { margin-left: -14px; }
+
+#welcome:not([hidden]) + #installable { margin-top: 18px; }
+#welcome:not([hidden]) + #installable #feature-choice { display: block; }
+body:has(#welcome:not([hidden])) #scene { height: min(28vh, 340px); }
+
+/* Let the landscape give up space before the page needs to scroll. */
+#scene { position: relative; flex: 0 1 auto; height: min(38vh, 440px); min-height: 96px; }
+#scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#sun {
+  position: absolute; left: 83%; top: 16%; width: clamp(56px, min(7vw, 11vh), 112px); aspect-ratio: 1;
+  border-radius: 50%; background: var(--accent); translate: -50% -50%;
+}
+/* Dark mode lowers the sun to the ridge. */
+[data-dark] #sun { top: 55%; }
+.far { fill: color-mix(in srgb, var(--wing) 24%, var(--paper)); }
+.middle { fill: color-mix(in srgb, var(--wing) 47%, var(--paper)); }
+.water { fill: color-mix(in srgb, var(--wing) 25%, var(--paper)); }
+.banks { fill: light-dark(color-mix(in srgb, var(--wing) 87%, var(--head)), color-mix(in srgb, var(--wing) 62%, var(--paper))); }
+.near { fill: light-dark(color-mix(in srgb, var(--wing) 31%, var(--head)), color-mix(in srgb, black 32%, var(--paper))); }
+.front { fill: light-dark(var(--head), color-mix(in srgb, black 52%, var(--paper))); }
+.glint, .ripples { fill: none; stroke-width: 3; stroke-linecap: round; }
+.glint { stroke: light-dark(var(--detail), color-mix(in srgb, var(--accent) 70%, var(--head))); }
+.ripples { stroke: light-dark(var(--detail), color-mix(in srgb, var(--wing) 68%, var(--paper))); }
+
+#appearance {
+  position: fixed; inset: 72px 20px auto auto; margin: 0; padding: 20px;
+  width: min(420px, calc(100vw - 40px)); max-height: calc(100vh - 92px); overflow-y: auto;
+  color: var(--ink); background: var(--paper); border: 2px solid var(--edge); border-radius: 24px;
+}
+fieldset { min-width: 0; padding: 0; border: 0; }
+fieldset + fieldset { margin-top: 20px; }
+legend { padding: 0; margin-bottom: 10px; font-weight: 650; }
+.choices { display: grid; gap: 8px; }
+#palettes .choices { grid-template-columns: repeat(4, 1fr); }
+#modes .choices { grid-template-columns: repeat(3, 1fr); }
+label { position: relative; display: block; text-align: center; cursor: pointer; }
+label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+label span { display: block; font-size: .875rem; }
+label:has(:checked) span { font-weight: 700; }
+/* Preview tiles are painted by their own palette, while selection and focus use the page ink. */
+.tile {
+  display: block; padding: 10px; border-radius: 16px; background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, var(--paper));
+}
+.tile img { display: block; width: 100%; max-width: 52px; margin: auto; aspect-ratio: 1; }
+#modes span { padding: 9px 6px; border: 1px solid var(--edge); border-radius: 14px; }
+label:hover .tile, #modes label:hover span { border-color: var(--page-ink); }
+input:checked + .tile, #modes input:checked + span { box-shadow: 0 0 0 2px var(--page-ink); border-color: var(--page-ink); }
+input:focus-visible + .tile, #modes input:focus-visible + span { outline: 3px solid var(--page-ink); outline-offset: 4px; }
+#appearance-status:not(:empty) { margin-top: 16px; font-size: .875rem; }
+
+@media (min-width: 601px) and (max-height: 750px) {
+  header { padding-top: 10px; }
+  main { padding-block: 8px 20px; }
+  h1 img { width: clamp(220px, 28vw, 300px); }
+  #search, #installable { margin-top: 16px; }
+  #welcome { margin-top: 16px; padding-block: 12px 16px; }
+  .options { margin-top: 12px; }
+  #welcome:not([hidden]) + #installable { margin-top: 12px; }
+}
+@media (max-width: 700px) {
+  main { margin-left: 0; }
+  #welcome { padding-inline: 0; }
+  #installable { padding-left: 0; }
+}
+@media (max-width: 600px) {
+  header { gap: 4px; padding-inline: 12px; }
+  header button { padding-inline: 10px; font-size: .9rem; }
+  #installable { flex-direction: column; align-items: flex-start; }
+  #welcome-title { font-size: 1.2rem; }
+  .options { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+/* Pair all four actions in two rows. The first-use header has only three. */
+@media (max-width: 480px) {
+  header:has(#setup-button:not([hidden])):has(#private-window:not([hidden])) {
+    display: grid; grid-template-columns: auto auto; justify-content: space-between; justify-items: end;
+  }
+  #settings { justify-self: start; }
+  body:has(#setup-button:not([hidden])):has(#private-window:not([hidden])) #appearance {
+    top: 120px; max-height: calc(100vh - 140px);
+  }
+}
+@media (max-width: 380px) {
+  header button, #private-window { padding-inline: 4px; font-size: .875rem; }
+  #palettes .choices { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 420px) {
+  #shortcut { display: none; }
+  #query { padding-inline: 10px 0; font-size: 1rem; }
+  #query::placeholder { font-size: .9375rem; }
+  #go { padding-inline: 14px; min-width: 54px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-ready] #sun { transition: top .7s cubic-bezier(.3, 0, .2, 1), background-color .3s; }
+  [data-ready] #scene path { transition: fill .3s, stroke .3s; }
+}
+@media (forced-colors: active) {
+  #search:focus-within { border-color: Highlight; }
+  input:checked + .tile, #modes input:checked + span { border: 3px solid Highlight; }
+  #engines label:has(:checked) { border: 3px solid Highlight; }
+  .actions button:disabled, #welcome button[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
+  #welcome #apply-engine[aria-disabled="true"] { border-color: GrayText; }
+}

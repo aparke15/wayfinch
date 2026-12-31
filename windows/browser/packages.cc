@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "wayfinch/packages.h"
+
+#include <windows.h>
+
+#include <array>
+#include <optional>
+#include <vector>
+
+#include "base/base_paths.h"
+#include "base/containers/span.h"
+#include "base/files/file.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
+#include "base/path_service.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
+#include "crypto/hash.h"
+#include "crypto/random.h"
+#include "wayfinch/package_hashes.h"
+
+namespace wayfinch {
+const Package kBlocking{"blocking", "blocking.dll", kBlockingHash,
+                        kBlockingBytes, WAYFINCH_BLOCKING};
+const Package kRecall{"recall", "recall.dll", kRecallHash, kRecallBytes,
+                      WAYFINCH_RECALL};
+
+namespace {
+// The portable development kit has a browser/ directory and a separate
+// packages/ directory. Never execute from the latter or from a profile.
+base::FilePath Location(const Package& package, bool installed) {
+  base::FilePath app;
+  if (!*package.digest || !base::PathService::Get(base::DIR_EXE, &app)) {
+    return {};
+  }
+  auto directory = installed ? app.AppendASCII("wayfinch-modules")
+                             : app.DirName().AppendASCII("packages");
+  const auto attributes = ::GetFileAttributesW(directory.value().c_str());
+  if (attributes != INVALID_FILE_ATTRIBUTES &&
+      (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+    return {};
+  }
+  return directory.AppendASCII(package.filename);
+}
+
+bool Matches(const Package& package, base::File& file) {
+  std::array<uint8_t, crypto::hash::kSha256Size> hash;
+  return file.IsValid() && file.GetLength() == package.bytes &&
+         file.Seek(base::File::FROM_BEGIN, 0) == 0 &&
+         crypto::hash::HashFile(crypto::hash::kSha256, &file, hash) &&
+         base::HexEncodeLower(hash) == package.digest;
+}
+
+// Keep an open file denying writes and deletion from verification through load.
+bool Verify(const Package& package,
+            const base::FilePath& path,
+            base::File& file) {
+  if (path.empty() || base::IsLink(path)) {
+    return false;
+  }
+  file = base::File(path, base::File::FLAG_OPEN | base::File::FLAG_READ |
+                              base::File::FLAG_WIN_EXCLUSIVE_WRITE);
+  return Matches(package, file);
+}
+
+bool Copy(base::File& from, base::File& to) {
+  if (from.Seek(base::File::FROM_BEGIN, 0) != 0) {
+    return false;
+  }
+  std::vector<uint8_t> buffer(64 * 1024);
+  while (true) {
+    const std::optional<size_t> read = from.ReadAtCurrentPos(buffer);
+    if (!read) {
+      return false;
+    }
+    if (!*read) {
+      return true;
+    }
+    if (!to.WriteAtCurrentPosAndCheck(base::span(buffer).first(*read))) {
+      return false;
+    }
+  }
+}
+
+template <typename Function>
+Function Symbol(const base::ScopedNativeLibrary& library, const char* name) {
+  return reinterpret_cast<Function>(library.GetFunctionPointer(name));
+}
+}  // namespace
+
+bool Package::Available() const {
+  base::File file;
+  return Verify(*this, Location(*this, true), file);
+}
+
+bool Package::CanInstall() const {
+  const auto target = Location(*this, true);
+  base::File file;
+  return !target.empty() && !base::PathExists(target) &&
+         Verify(*this, Location(*this, false), file);
+}
+
+bool Package::Install() const {
+  if (Available()) {
+    return true;
+  }
+  const auto target = Location(*this, true);
+  const auto source = Location(*this, false);
+  base::File original;
+  // Look at the directory again once it exists, so a link is never followed.
+  if (target.empty() || base::PathExists(target) ||
+      !Verify(*this, source, original) ||
+      !base::CreateDirectory(target.DirName()) ||
+      Location(*this, true).empty()) {
+    return Available();
+  }
+  // Setup recognizes exactly this name, <package>.dll.<32 lowercase hex>.tmp,
+  // as an abandoned copy. Keep DeploymentSafety.cs in step with any change.
+  const auto temp = target.AddExtensionASCII(
+      base::HexEncodeLower(crypto::RandBytesAsArray<16>()) + ".tmp");
+  base::File staged(temp, base::File::FLAG_CREATE | base::File::FLAG_READ |
+                              base::File::FLAG_WRITE |
+                              base::File::FLAG_WIN_EXCLUSIVE_WRITE |
+                              base::File::FLAG_CAN_DELETE_ON_CLOSE);
+  if (!staged.IsValid()) {
+    return Available();
+  }
+  // Until the copy is verified, Windows discards it even if the browser dies.
+  staged.DeleteOnClose(true);
+  const bool ready = Copy(original, staged) && Matches(*this, staged) &&
+                     staged.Flush() && staged.DeleteOnClose(false);
+  staged.Close();
+  // Two profiles may select the same package. Publish a complete verified
+  // copy without replacing any existing file, then check the actual winner.
+  if (!ready || !::MoveFileExW(temp.value().c_str(), target.value().c_str(),
+                               MOVEFILE_WRITE_THROUGH)) {
+    base::DeleteFile(temp);
+  }
+  return Available();
+}
+
+base::ScopedNativeLibrary Package::Load() const {
+  const auto path = Location(*this, true);
+  base::File file;
+  if (!Verify(*this, path, file)) {
+    return {};
+  }
+  base::ScopedNativeLibrary lib(::LoadLibraryExW(path.value().c_str(), nullptr,
+                                                 LOAD_LIBRARY_SEARCH_SYSTEM32));
+  if (!lib.is_valid()) {
+    return {};
+  }
+  auto version =
+      Symbol<decltype(&wayfinch_abi_version)>(lib, "wayfinch_abi_version");
+  auto features =
+      Symbol<decltype(&wayfinch_module_mask)>(lib, "wayfinch_module_mask");
+  if (!version || version() != WAYFINCH_ABI_VERSION || !features ||
+      features() != mask) {
+    return {};
+  }
+  return lib;
+}
+
+Blocking::Blocking() = default;
+Blocking::~Blocking() = default;
+
+std::unique_ptr<Blocking> Blocking::Start(const std::string& rules) {
+  if (rules.empty() || rules.find('\0') != std::string::npos) {
+    return nullptr;
+  }
+  auto service = std::make_unique<Blocking>();
+  auto& lib = service->library_;
+  lib = kBlocking.Load();
+  if (!lib.is_valid()) {
+    return nullptr;
+  }
+  auto make = Symbol<decltype(&wayfinch_block_new)>(lib, "wayfinch_block_new");
+  auto close =
+      Symbol<decltype(&wayfinch_block_close)>(lib, "wayfinch_block_close");
+  service->check_ =
+      Symbol<decltype(&wayfinch_block_check)>(lib, "wayfinch_block_check");
+  if (!make || !close || !service->check_) {
+    return nullptr;
+  }
+  service->engine_ = decltype(engine_)(make(rules.c_str()), close);
+  if (!service->engine_) {
+    return nullptr;
+  }
+  return service;
+}
+
+bool Blocking::Blocks(const std::string& url,
+                      const std::string& top,
+                      const std::string& kind,
+                      const std::string& method) const {
+  return check_(engine_.get(), url.c_str(), top.c_str(), kind.c_str(),
+                method.c_str()) == 1;
+}
+
+Recall::Recall() = default;
+Recall::~Recall() = default;
+
+std::unique_ptr<Recall> Recall::Start() {
+  auto service = std::make_unique<Recall>();
+  auto& lib = service->library_;
+  lib = kRecall.Load();
+  if (!lib.is_valid()) {
+    return nullptr;
+  }
+  service->open_ = Symbol<decltype(open_)>(lib, "wayfinch_recall_open_profile");
+  service->search_ = Symbol<decltype(search_)>(lib, "wayfinch_recall_search");
+  service->close_ = Symbol<decltype(close_)>(lib, "wayfinch_recall_close");
+  service->free_ = Symbol<decltype(free_)>(lib, "wayfinch_free");
+  service->review_ = Symbol<decltype(review_)>(lib, "wayfinch_recall_review");
+  service->extractor_ =
+      Symbol<decltype(extractor_)>(lib, "wayfinch_recall_extractor");
+  service->start_ =
+      Symbol<decltype(start_)>(lib, "wayfinch_recall_start_reviewed");
+  service->permits_ =
+      Symbol<decltype(permits_)>(lib, "wayfinch_recall_permits");
+  service->capture_ =
+      Symbol<decltype(capture_)>(lib, "wayfinch_recall_capture");
+  service->stop_ = Symbol<decltype(stop_)>(lib, "wayfinch_recall_stop");
+  service->forget_ = Symbol<decltype(forget_)>(lib, "wayfinch_recall_forget");
+  if (!service->open_ || !service->search_ || !service->close_ ||
+      !service->free_ || !service->review_ || !service->extractor_ ||
+      !service->start_ || !service->permits_ || !service->capture_ ||
+      !service->stop_ || !service->forget_) {
+    return nullptr;
+  }
+  return service;
+}
+
+std::string Recall::Search(const std::string& profile,
+                           const std::string& query) const {
+  WayfinchRecall* reader = nullptr;
+  int32_t status = open_(profile.c_str(), &reader);
+  if (status != WAYFINCH_OK) {
+    return status == WAYFINCH_MISSING ? "missing" : "unreadable";
+  }
+  std::unique_ptr<WayfinchRecall, decltype(close_)> store(reader, close_);
+  std::unique_ptr<char, decltype(free_)> result(
+      search_(store.get(), query.c_str(), 20,
+              base::Time::Now().InMillisecondsSinceUnixEpoch()),
+      free_);
+  return result ? result.get() : "error";
+}
+
+base::DictValue Recall::Review(const std::string& profile) const {
+  std::unique_ptr<char, decltype(free_)> json(review_(profile.c_str()), free_);
+  base::DictValue result;
+  if (json) {
+    result = base::JSONReader::ReadDict(json.get(), base::JSON_PARSE_RFC)
+                 .value_or(base::DictValue());
+  }
+  result.Set("readable",
+             result.FindString("sensitive") && result.FindString("excluded"));
+  result.Set("recording", Recording());
+  return result;
+}
+
+std::u16string Recall::Extractor(bool password_only) const {
+  std::unique_ptr<char, decltype(free_)> source(extractor_(password_only),
+                                                free_);
+  return source ? base::UTF8ToUTF16(source.get()) : std::u16string();
+}
+
+bool Recall::StartRecording(const std::string& profile,
+                            const std::string& sensitive,
+                            const std::string& excluded) {
+  if (Recording() || sensitive.find('\0') != std::string::npos ||
+      excluded.find('\0') != std::string::npos) {
+    return false;
+  }
+  recorder_ = decltype(recorder_)(
+      start_(profile.c_str(), sensitive.c_str(), excluded.c_str()), stop_);
+  return Recording();
+}
+
+bool Recall::Permits(const std::string& address) const {
+  return recorder_ && permits_(recorder_.get(), address.c_str()) == 1;
+}
+
+bool Recall::Capture(const base::DictValue& report) {
+  // Unix milliseconds exceed base::Value's 32-bit integer range. Emit exact
+  // whole numbers so the Rust decoder can reject fractional timestamps.
+  auto json = base::WriteJsonWithOptions(
+      report, base::OPTIONS_OMIT_DOUBLE_TYPE_PRESERVATION);
+  return recorder_ && json && capture_(recorder_.get(), json->c_str()) >= 0;
+}
+
+bool Recall::Forget(const std::string& profile, const std::string& address) {
+  return !Recording() && address.find('\0') == std::string::npos &&
+         forget_(profile.c_str(), address.c_str()) == 0;
+}
+}  // namespace wayfinch

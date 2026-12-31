@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Profile-local appearance. The host supplies the OS appearance at render time.
 
+use crate::preferences;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashMap,
-    fs::File,
-    io::{self, Read, Write},
-    path::Path,
-    sync::LazyLock,
-};
+use std::{collections::HashMap, io, path::Path, sync::LazyLock};
 
 /// A stable identity, independent of the order or names of the source folders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -129,26 +124,11 @@ impl Appearance {
 
     /// The directory is supplied by the host, never a web page. First read has no side effects.
     pub fn load(profile: &Path) -> io::Result<Self> {
-        let file = match File::open(profile.join("appearance.json")) {
-            Ok(file) => file,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(e) => return Err(e),
+        let Some(prefs) = preferences::read::<Preferences>(&profile.join(FILE))? else {
+            return Ok(Self::default());
         };
-        let mut raw = Vec::new();
-        file.take(4097).read_to_end(&mut raw)?;
-        if raw.len() > 4096 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "oversized appearance file",
-            ));
-        }
-        let prefs: Preferences = serde_json::from_slice(&raw)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "invalid appearance file"))?;
         if prefs.version != VERSION {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "unknown appearance version",
-            ));
+            return Err(preferences::invalid());
         }
         Ok(prefs.appearance)
     }
@@ -156,24 +136,19 @@ impl Appearance {
     /// Replace only a known format. A failed write must leave the last choice intact.
     pub fn save(self, profile: &Path) -> io::Result<()> {
         Self::load(profile)?;
-        std::fs::create_dir_all(profile)?;
-        let mut tmp = tempfile::NamedTempFile::new_in(profile)?;
-        serde_json::to_writer_pretty(
-            &mut tmp,
+        preferences::replace(
+            profile,
+            FILE,
             &Preferences {
                 version: VERSION,
                 appearance: self,
             },
-        )?;
-        tmp.write_all(b"\n")?;
-        tmp.as_file().sync_all()?;
-        tmp.persist(profile.join("appearance.json"))
-            .map_err(|e| e.error)?;
-        Ok(())
+        )
     }
 }
 
 const VERSION: u32 = 1;
+const FILE: &str = "appearance.json";
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

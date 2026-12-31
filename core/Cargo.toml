@@ -1,32 +1,69 @@
 [package]
 name = "wayfinch-core"
-description = "Browser-independent decisions and encrypted Recall storage for Wayfinch"
+description = "Wayfinch browser core and optional first-party features"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+blocking = ["dep:adblock", "dep:thiserror"]
+recall = [
+    "dep:cc", "dep:getrandom", "dep:percent-encoding", "dep:psl", "dep:regex",
+    "dep:rusqlite", "dep:sha2", "dep:sqlite3mc-src", "dep:thiserror",
+    "dep:unicode-normalization", "dep:zeroize",
+]
+scripts = ["dep:regex", "dep:sha2"]
+vault = ["dep:unicode-normalization"]
+
 [dependencies]
-adblock = "0.14"
-getrandom = "0.4"
-percent-encoding = "2"
-psl = "2"
-regex = "1"
+# Windows moves a compiled engine from the profile worker to the request
+# sequence. Keep the default rules and domain support without single-thread.
+adblock = { version = "0.14", optional = true, default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+getrandom = { version = "0.4", optional = true }
+percent-encoding = { version = "2", optional = true }
+psl = { version = "2", optional = true }
+regex = { version = "1", optional = true }
 # This mode takes SQLite from our build script, never the system library.
-rusqlite = { version = "0.44", features = ["in_gecko", "functions"] }
+rusqlite = { version = "0.44", features = ["in_gecko", "functions"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.11"
+sha2 = { version = "0.11", optional = true }
 tempfile.workspace = true
-thiserror = "2"
-unicode-normalization = "0.1"
+thiserror = { version = "2", optional = true }
+unicode-normalization = { version = "0.1", optional = true }
 url = "2"
-zeroize.workspace = true
+zeroize = { workspace = true, optional = true }
 
 [build-dependencies]
-cc = "1"
-sqlite3mc-src = "=207.1.0"
+cc = { version = "1", optional = true }
+sqlite3mc-src = { version = "=207.1.0", optional = true }
+
+[[example]]
+name = "recall"
+required-features = ["recall"]
+
+[[test]]
+name = "blocking"
+required-features = ["blocking"]
+
+[[test]]
+name = "encryption"
+required-features = ["recall"]
+
+[[test]]
+name = "recall"
+required-features = ["recall"]
+
+[[test]]
+name = "scripts"
+required-features = ["scripts"]
+
+[[test]]
+name = "vault"
+required-features = ["vault"]
 
 [lints]
 workspace = true

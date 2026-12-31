@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: MPL-2.0
+import("//brave/build/brave_channel.gni")
+import("//brave/components/brave_origin/buildflags/buildflags.gni")
+
+assert(is_win && target_cpu == "x64")
+
+# The profile paths, shell names and version resource must agree. Never
+# produce a kit whose executable and runtime disagree about the channel.
+assert(is_component_build && brave_channel == "development" &&
+       !is_official_build && !is_brave_origin_branded)
+
+# Expose the executable from the completed component build under its own
+# name. Keep the engine's original targets for their other dependents.
+copy("wayfinch") {
+  sources = [ "$root_out_dir/chrome.exe" ]
+  outputs = [ "$root_out_dir/wayfinch.exe" ]
+  deps = [
+    "//brave",
+    "//chrome:reorder_imports",
+  ]
+}
+
+copy("core") {
+  sources = [ "wayfinch.dll" ]
+  outputs = [ "$root_out_dir/{{source_file_part}}" ]
+}
+
+source_set("browser") {
+  sources = [
+    "capture.cc",
+    "capture.h",
+    "distribution.cc",
+    "distribution.h",
+    "filter.cc",
+    "home.cc",
+    "hooks.h",
+    "package_hashes.h",
+    "packages.cc",
+    "packages.h",
+    "page.cc",
+    "page.h",
+    "permission_settings.cc",
+    "permission_settings.h",
+    "profile.cc",
+    "profile.h",
+    "resources.h",
+    "search_settings.cc",
+    "search_settings.h",
+    "settings.cc",
+    "wayfinch.h",
+  ]
+  libs = [ "//wayfinch/wayfinch.dll.lib" ]
+  deps = [
+    ":core",
+    "//base",
+    "//brave/browser/ui/commands",
+    "//brave/browser/ui/tabs:tabs_public",
+    "//brave/components/commands/common",
+    "//brave/components/constants",
+    "//brave/components/p3a",
+    "//brave/components/sidebar/browser",
+    "//brave/components/version_info",
+    "//chrome/app:command_ids",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/autocomplete",
+    "//chrome/browser/bookmarks",
+    "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/password_manager",
+    "//chrome/browser/prefs",
+    "//chrome/browser/prefs:util",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/search_engines",
+    "//chrome/browser/ui:browser_commands",
+    "//chrome/browser/ui/bookmarks",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/common",
+    "//chrome/common:constants",
+    "//components/bookmarks/browser",
+    "//components/bookmarks/common",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
+    "//components/omnibox/browser",
+    "//components/password_manager/core/browser",
+    "//components/policy/core/common:common_constants",
+    "//components/prefs",
+    "//components/resources:generate_about_credits_header",
+    "//components/search",
+    "//components/search_engines",
+    "//components/sessions",
+    "//components/strings",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//content/public/common",
+    "//crypto",
+    "//mojo/public/cpp/bindings",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//third_party/blink/public/mojom:mojom_platform_headers",
+    "//ui/base",
+    "//ui/base/idle",
+    "//url",
+  ]
+}
+
+# Keep Views out of the network and WebUI hooks.
+source_set("toolbar") {
+  sources = [
+    "toolbar_art.cc",
+    "toolbar_art.h",
+    "toolbar_button.cc",
+    "toolbar_button.h",
+    "toolbar_colors.h",
+    "toolbar_theme.cc",
+    "toolbar_theme.h",
+  ]
+  deps = [
+    ":browser",
+    "//base",
+    "//brave/browser/ui/darker_theme",
+    "//cc/paint",
+    "//chrome/app/vector_icons",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/themes",
+    "//chrome/browser/ui:singleton_tabs",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/color:color_headers",
+    "//chrome/browser/ui/color:mixers",
+    "//chrome/browser/ui/views/toolbar:toolbar_button",
+    "//chrome/common:constants",
+    "//components/prefs",
+    "//skia",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/color",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+    "//url",
+  ]
+}

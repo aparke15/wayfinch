@@ -9,9 +9,19 @@ use std::{
 };
 use wayfinch_core::{
     appearance::Appearance,
-    blocking::{Blocker, Decision},
-    recall::{Error as RecallError, Store},
+    modules::{Action, Module, Modules, State},
 };
+
+#[cfg(feature = "blocking")]
+mod blocking;
+#[cfg(feature = "blocking")]
+pub use blocking::*;
+#[cfg(feature = "recall")]
+mod recall;
+#[cfg(feature = "recall")]
+pub use recall::*;
+#[cfg(all(windows, feature = "recall"))]
+pub mod windows;
 
 fn guard<T>(on_error: T, call: impl FnOnce() -> Option<T>) -> T {
     catch_unwind(AssertUnwindSafe(call))
@@ -32,9 +42,16 @@ fn output(json: String) -> Option<*mut c_char> {
     CString::new(json).ok().map(CString::into_raw)
 }
 
+// Chromium may schedule successive calls on different pool threads. The
+// handle must be safe to transfer, although it still has one owner at a time.
+#[cfg(any(feature = "blocking", feature = "recall"))]
+fn owned_handle<T: Send>(value: T) -> *mut T {
+    Box::into_raw(Box::new(value))
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn wayfinch_abi_version() -> u32 {
-    1
+    2
 }
 
 /// # Safety
@@ -88,130 +105,69 @@ pub unsafe extern "C" fn wayfinch_appearance_save(
     })
 }
 
-/// Open an existing encrypted file for search. On failure, out is set to null.
-/// # Safety
-/// Path is null or a terminated string. Key is null or readable for key_len
-/// bytes. Out is null or uniquely writable and disjoint from both inputs.
+/// Native entry points exported by this particular library, independent of
+/// other workspace crates' Cargo features and the current profile.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wayfinch_recall_open(
-    path: *const c_char,
-    key: *const u8,
-    key_len: usize,
-    out: *mut *mut Store,
-) -> i32 {
-    guard(-1, || {
-        if out.is_null() {
-            return None;
-        }
-        // SAFETY: Out is valid for one pointer write even when uninitialized.
-        unsafe { out.write(null_mut()) };
-        if key_len != 32 || key.is_null() {
-            return None;
-        }
-        // SAFETY: The length check and host contract guarantee 32 readable
-        // bytes, aligned to one byte, and a valid or null path.
-        let (file, key) = unsafe { (text(path)?, &*key.cast::<[u8; 32]>()) };
-        if file.is_empty() {
-            return None;
-        }
-        Some(match Store::open_reader(Path::new(file), key) {
-            Ok(store) => {
-                // SAFETY: The caller takes ownership of the unique handle.
-                unsafe { out.write(Box::into_raw(Box::new(store))) };
-                0
-            }
-            Err(RecallError::Missing) => 1,
-            Err(RecallError::Unreadable) => 2,
-            Err(RecallError::Schema) => 3,
-            _ => -1,
-        })
-    })
+pub extern "C" fn wayfinch_module_mask() -> u32 {
+    u32::from(cfg!(feature = "blocking")) | (u32::from(cfg!(feature = "recall")) << 1)
 }
 
-/// # Safety
-/// Store is null or live and exclusively borrowed. Query is null or terminated.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wayfinch_recall_search(
-    store: *mut Store,
-    query: *const c_char,
-    limit: u32,
-    now_ms: i64,
-) -> *mut c_char {
-    guard(null_mut(), || {
-        // SAFETY: Store and query are borrowed only for this synchronous search.
-        let (store, query) = unsafe { (store.as_mut()?, text(query)?) };
-        let hits = store.search(query, limit as usize, now_ms).ok()?;
-        output(serde_json::to_string(&hits).ok()?)
-    })
-}
-
-/// # Safety
-/// Store is null or an exclusively owned handle from wayfinch_recall_open, closed once.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wayfinch_recall_close(store: *mut Store) {
-    if !store.is_null() {
-        // SAFETY: Reclaim the exact Box produced by wayfinch_recall_open.
-        drop(unsafe { Box::from_raw(store) });
+fn state_code(state: State) -> i32 {
+    match state {
+        State::Absent => 0,
+        State::Disabled => 1,
+        State::Enabled => 2,
     }
 }
 
 /// # Safety
-/// Rules is null or a terminated string.
+/// The profile and ID are null or terminated strings from the browser host.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wayfinch_block_new(rules: *const c_char) -> *mut Blocker {
-    guard(null_mut(), || {
-        // SAFETY: Rules are borrowed during compilation only.
-        let rules = unsafe { text(rules) }?;
-        Some(Box::into_raw(Box::new(Blocker::new(rules).ok()?)))
+pub unsafe extern "C" fn wayfinch_module_state(profile: *const c_char, id: *const c_char) -> i32 {
+    guard(-1, || {
+        // SAFETY: Both strings are borrowed for the duration of the call.
+        let (profile, id) = unsafe { (text(profile)?, text(id)?) };
+        if profile.is_empty() {
+            return None;
+        }
+        Some(state_code(
+            Modules::load(Path::new(profile))
+                .ok()?
+                .state(Module::from_id(id)?),
+        ))
     })
 }
 
 /// # Safety
-/// Blocker is null or live on this worker. Other inputs are null or terminated strings.
+/// Profile and ID are null or terminated strings. The browser owns the profile
+/// and determines availability. Serialize changes on its worker.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wayfinch_block_check(
-    blocker: *const Blocker,
-    url: *const c_char,
-    top: *const c_char,
-    kind: *const c_char,
-    method: *const c_char,
+pub unsafe extern "C" fn wayfinch_module_change(
+    profile: *const c_char,
+    id: *const c_char,
+    action: u32,
+    available: u8,
 ) -> i32 {
     guard(-1, || {
-        // SAFETY: The worker owns this blocker and all strings for the entire call.
-        let decision = unsafe {
-            blocker
-                .as_ref()?
-                .check(text(url)?, text(top)?, text(kind)?, text(method)?)
+        // SAFETY: Both strings are borrowed for the duration of the call.
+        let (profile, id) = unsafe { (text(profile)?, text(id)?) };
+        if profile.is_empty() || available > 1 {
+            return None;
         }
+        let action = match action {
+            0 => Action::Install,
+            1 => Action::Enable,
+            2 => Action::Disable,
+            3 => Action::Remove,
+            _ => return None,
+        };
+        let state = Modules::change(
+            Path::new(profile),
+            Module::from_id(id)?,
+            action,
+            available == 1,
+        )
         .ok()?;
-        Some(i32::from(decision == Decision::Block))
+        Some(state_code(state))
     })
-}
-
-/// # Safety
-/// Blocker is null or exclusively borrowed. Top is null or a terminated string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wayfinch_block_exception(
-    blocker: *mut Blocker,
-    top: *const c_char,
-    allow: u8,
-) -> i32 {
-    guard(-1, || {
-        if allow > 1 {
-            return None;
-        }
-        // SAFETY: Both borrows are exclusive to the worker during the call.
-        unsafe { blocker.as_mut()?.set_exception(text(top)?, allow == 1) }.ok()?;
-        Some(0)
-    })
-}
-
-/// # Safety
-/// Blocker is null or the original handle from wayfinch_block_new, closed once.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn wayfinch_block_close(blocker: *mut Blocker) {
-    if !blocker.is_null() {
-        // SAFETY: Reclaim the exact Box produced by wayfinch_block_new.
-        drop(unsafe { Box::from_raw(blocker) });
-    }
 }

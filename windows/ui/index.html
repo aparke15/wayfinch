@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en" data-palette="Saffron" data-mode="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Features</title>
+  <link id="icon" rel="icon" type="image/svg+xml" href="saffron/mark.svg">
+  <link rel="stylesheet" href="palettes.css">
+  <link rel="stylesheet" href="modules.css">
+  <script src="modules.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="saffron/lockup-dark.svg">
+        <img src="saffron/lockup.svg" width="162" alt="Wayfinch">
+      </picture>
+      <div class="links">
+        <button id="settings" class="plain" type="button">Settings</button>
+        <button id="new-tab" class="secondary" type="button">New tab</button>
+      </div>
+    </header>
+    <div class="title">
+      <h1>Features</h1>
+      <span id="summary" aria-live="polite">Reading profile…</span>
+    </div>
+    <p class="intro">Wayfinch works with nothing installed. Tabs, search, private windows, site permissions and Brave Shields are built in. Everything below is optional.</p>
+    <ul class="steps">
+      <li><strong>Install</strong> <span>Adds it to this profile, copying its package if needed. It stays off.</span></li>
+      <li><strong>Turn on</strong> <span>Starts it in this profile, including after a restart.</span></li>
+      <li><strong>Turn off</strong> <span>Stops it. Your data stays.</span></li>
+      <li><strong>Remove</strong> <span>Stops it and takes it off this profile. Your data and the shared package stay on this device.</span></li>
+    </ul>
+    <p id="error" class="error" role="alert" hidden></p>
+    <div id="features" aria-busy="true">
+      <section id="blocking" aria-labelledby="blocking-name">
+        <div class="row">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 3 27 7v8c0 7-5.7 11.7-11 14C10.7 26.7 5 22 5 15V7Z"/>
+            <path d="M11 15.5h10"/>
+          </svg>
+          <div class="copy">
+            <h2 id="blocking-name">Request blocking</h2>
+            <p>Add your own network filters. Brave Shields is separate and works with or without this.</p>
+            <p class="status" role="status"></p>
+            <details class="facts">
+              <summary>What request blocking sees and keeps</summary>
+              <ul>
+                <li><strong>Sees</strong>
+                  <span>The address, type and method of each request it checks, and the site you’re on. It isn’t given page content and doesn’t run in private windows.</span></li>
+                <li><strong>Stores</strong>
+                  <span>Your filter list, as plain text in this profile. It’s saved when you turn this on. It keeps no log of requests.</span></li>
+                <li><strong>To stop</strong>
+                  <span>Choose Turn off or Remove. Shields settings don’t change.</span></li>
+                <li><strong>If removed</strong>
+                  <span>Your filter list stays and comes back if you add the feature again.</span></li>
+              </ul>
+            </details>
+          </div>
+          <div class="actions"></div>
+        </div>
+        <div id="editor" class="details" hidden>
+          <label for="rules">Network filters</label>
+          <textarea id="rules" rows="4" maxlength="131072" spellcheck="false"
+                    placeholder="||ads.example^$script" aria-describedby="rules-hint"></textarea>
+          <p id="rules-hint">Enter one rule per line, up to 128 KiB. Reload open pages after turning this on.</p>
+        </div>
+      </section>
+      <section id="recall" aria-labelledby="recall-name">
+        <div class="row">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="14" cy="14" r="10"/><path d="m21 21 7 7M9.5 12h9M9.5 16h6"/>
+          </svg>
+          <div class="copy">
+            <h2 id="recall-name">Recall</h2>
+            <p>Search pages saved on this device while you were recording. Turning on Recall never starts recording. You approve each session separately.</p>
+            <p class="status" role="status"></p>
+            <details class="facts">
+              <summary>What Recall sees and keeps</summary>
+              <ul>
+                <li><strong>Search sees</strong>
+                  <span>Only pages already saved in this profile’s index.</span></li>
+                <li><strong>Recording sees</strong>
+                  <span>The address, title, readable text and scroll position of pages you keep in front for 5 seconds. It skips private windows, form entries, pages with detected sign-in fields and the sites you list.</span></li>
+                <li><strong>Stores</strong>
+                  <span>No pages until you start recording. Then an encrypted index of pages and visit times, its key and your site lists. Windows protects the key and lists for your account.</span></li>
+                <li><strong>To stop</strong>
+                  <span>Stop recording leaves search on. Turn off or Remove ends both. Closing this profile’s last regular window also ends recording.</span></li>
+                <li><strong>If removed</strong>
+                  <span>The index, key and site lists stay. To delete saved pages first, stop recording and choose Clear Recall history while Recall is on.</span></li>
+              </ul>
+            </details>
+          </div>
+          <div class="actions"></div>
+        </div>
+        <div id="search" class="details" hidden>
+          <form autocomplete="off">
+            <input id="query" type="search" aria-label="Search Recall" placeholder="Words you remember"
+                   maxlength="2048" required spellcheck="false">
+            <button type="submit">Search</button>
+          </form>
+          <p id="search-status" role="status"></p>
+          <p id="search-error" class="error" role="alert" tabindex="-1" hidden></p>
+          <ol id="results"></ol>
+          <div id="history">
+            <p id="forget-hint"></p>
+            <button id="clear-history" type="button" aria-haspopup="dialog"
+                    aria-describedby="forget-hint">Clear Recall history…</button>
+          </div>
+        </div>
+        <div id="capture" class="details" role="group" aria-labelledby="capture-name" hidden>
+          <h3 id="capture-name">Page recording</h3>
+          <p id="capture-status"></p>
+          <p id="capture-error" class="error" role="alert" tabindex="-1" hidden></p>
+          <button id="review" type="button">Review recording</button>
+          <button id="stop" class="secondary" type="button">Stop recording</button>
+          <form id="consent" autocomplete="off" aria-labelledby="consent-name" novalidate hidden>
+            <h4 id="consent-name" tabindex="-1">Before you start recording</h4>
+            <div class="recording-summary">
+              <h5>Saved</h5>
+              <p>After 5 seconds in the foreground, Recall saves the address, title, readable text, visit time, time on the page and scroll position.</p>
+              <h5>Skipped</h5>
+              <p>Private windows, forms, sites on these lists and pages with detected sign-in fields. If a sign-in field appears, Recall removes earlier copies of the page.</p>
+              <h5>Kept</h5>
+              <p>In the encrypted index on this device, even after you stop recording or turn off or remove Recall.</p>
+            </div>
+            <p>The lists can’t identify every sensitive site. Add any others you want to keep out.</p>
+            <div>
+              <label for="sensitive">Sensitive sites</label>
+              <textarea id="sensitive" rows="9" spellcheck="false" autocapitalize="off"
+                        aria-describedby="sensitive-size lists-hint"></textarea>
+              <p id="sensitive-size" class="invalid" role="status"></p>
+            </div>
+            <div>
+              <label for="excluded">Your exclusions</label>
+              <textarea id="excluded" rows="4" spellcheck="false" autocapitalize="off"
+                        placeholder="example.com/private" aria-describedby="excluded-size lists-hint"></textarea>
+              <p id="excluded-size" class="invalid" role="status"></p>
+            </div>
+            <p id="lists-hint">One host, path or pattern per line, such as <code>*.example.com</code>. A host includes its subdomains. Lines starting with # are notes. Up to 128 KiB per list.</p>
+            <p><strong>Starting deletes saved pages that match either list.</strong> You can stop from the app menu. Closing this profile’s last regular window also stops recording. You’ll review your saved lists again next time.</p>
+            <div>
+              <label class="check" for="agree">
+                <input id="agree" type="checkbox" aria-describedby="agree-error">
+                <span>I’ve reviewed both lists and agree to record page text in this profile.</span>
+              </label>
+              <p id="agree-error" class="invalid" role="alert"></p>
+            </div>
+            <div class="buttons">
+              <button id="start" type="submit">Start recording</button>
+              <button id="cancel" class="secondary" type="button">Cancel</button>
+            </div>
+          </form>
+        </div>
+        <dialog id="forget-dialog" aria-labelledby="forget-title" aria-describedby="forget-detail">
+          <h3 id="forget-title"></h3>
+          <p id="forget-address" dir="ltr"></p>
+          <p id="forget-detail"></p>
+          <p>Your browsing history, Recall key and recording lists won’t change. This isn’t a secure erase, so traces may remain in the encrypted index file.</p>
+          <div class="buttons">
+            <button id="forget-cancel" class="secondary" type="button" autofocus>Cancel</button>
+            <button id="forget-confirm" type="button"></button>
+          </div>
+        </dialog>
+      </section>
+    </div>
+    <footer>Packages are copied from this build, never downloaded. They run with the browser’s own privileges.</footer>
+  </main>
+</body>
+</html>

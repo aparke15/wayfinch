@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
+#[cfg(not(feature = "recall"))]
+fn main() {}
+
+#[cfg(feature = "recall")]
 fn main() {
     // Use the same SQLite3 Multiple Ciphers and FTS5 configuration on every target.
     // Compiling from the locked source crate keeps clean checkouts self-contained.

@@ -23,7 +23,7 @@ The [Windows preset](../windows/browser/lean.gni) leaves out several upstream fe
 
 The Windows [Features page](windows.md#optional-features) explains what each package sees, stores and keeps before you install it. Installing never turns a feature on.
 
-1. **Available.** The host knows a first-party package and can verify it. A file in a directory cannot register a new feature.
+1. **Available.** The host knows a first-party package and can verify it. A file in a directory cannot register a new feature. The proposed [module contract](module-contract.md) defines the entries.
 2. **Installed.** The application has the package and the profile has chosen to add it. The implementation stays unloaded. Other profiles retain their own choices.
 3. **Enabled.** Prepare the service before acknowledging activation. On restart, recheck the package and show a startup failure honestly. A saved preference alone cannot prove a service is running.
 4. **Authorized.** The host checks each operation. For example, enabling search gives no consent to record pages. Script review, fill approval and the browser’s current document identity still apply.

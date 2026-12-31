@@ -89,7 +89,7 @@ The application can share one verified file across profiles. Each profile contro
 
 **Internal testing can start now** with synthetic data. Use an isolated test account for changes to Windows defaults. Keep the working preview separate from the beta channel and offer an explicit import path for supported data. Decide the supported launch regions before finalizing search onboarding. The [Quick setup picker](search-choice.md) does not record completion of a regional choice screen.
 
-**A private trial starts after** the signed candidate passes clean-account installation, update, recovery, privacy, independent security and distribution checks. Record the exact version, environment, expected result, observed result and owner of each failure. Use opt-in reports with sensitive content removed.
+**A private trial starts after** the signed candidate passes clean-account installation, update, recovery, privacy, independent security and distribution checks. Record the exact version, environment, expected result, observed result and owner of each failure. Use opt-in reports with sensitive content removed. The [draft trial pack](trial/README.md) covers consent, support and disclosures.
 
 **Two clocks can run together.** The [project roadmap](roadmap.md#what-the-early-trials-left-open) calls for a four-week browsing trial and two real upstream upgrade exercises. Start timing qualifying upgrades once the signed staging path works. Measure from the corresponding Chromium release through integration, testing, signing and delivery, including time waiting for Brave. The target is 72 hours for a security update. Two rebuilds of one version do not qualify. The later of the trial and the upgrade evidence controls the earliest release decision.
 

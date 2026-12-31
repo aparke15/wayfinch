@@ -1,0 +1,77 @@
+name: Reproducible bug
+description: Report a bug that others can reproduce with made-up data.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** Don't use it for security flaws, privacy problems or private trial reports. See `docs/trial/reporting.md` in this repository for the private routes and whether they are open yet.
+
+        Leave out web addresses, site names, page text and titles, search terms, Recall data, blocking rules, folder paths, screenshots, logs and crash files. Write `SITE-A` in place of a site.
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before you post
+      options:
+        - label: This isn't a security flaw, a privacy problem or a private trial report.
+          required: true
+        - label: I removed every item listed above and anything that identifies a person.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The Wayfinch version from Settings → About, or the source commit you built.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows release and build
+      placeholder: 25H2, 26200
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tabs and windows
+        - Search
+        - Sign-in
+        - Permissions
+        - Downloads, PDFs or printing
+        - Video and audio
+        - Settings and appearance
+        - Request blocking
+        - Recall
+        - Setup and updates
+        - Accessibility
+        - Building from source
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps with made-up data
+      placeholder: |
+        1. Open a new profile
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Once
+    validations:
+      required: true

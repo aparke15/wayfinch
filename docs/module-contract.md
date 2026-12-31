@@ -122,7 +122,7 @@ A release description never changes, so a withdrawal cannot live in the entry. I
 - Remember a withdrawal once it has been authenticated. It is permanent, even if a later list leaves it out.
 - Bring the feature back with a new file and version in a new browser build. It then waits for **Resume**.
 
-**The update policy does not carry this list yet.** See [what it needs](#what-the-release-supplies).
+The [update policy](update-policy.md#withdraw-a-module) carries this list. A release already on offer may still list a withdrawn file, so a withdrawal never waits for a new browser build. A new build that lists one is refused at publication.
 
 ## Changing a module
 
@@ -145,11 +145,7 @@ A feature that was off stays off in every case.
 
 The validator reads two fields of the release description: `build` and `modules`. It uses `target` only to know that a file can be fetched. Channel, product, platform, release version, signatures, expiry and rollback belong to the update policy. Build numbers must be unique and increase within one channel, because `host` compares them.
 
-The policy needs three changes to match this contract:
-
-1. Use the `module_entry` definition from the schema in place of its placeholder. Its planner must also refuse an unknown ID or a wrong privilege set.
-2. Count a matching `packages/<id>.dll` in the package as a source. A module without a `target` can then still update from an offline download.
-3. Add a list of withdrawn module hashes to the signed targets metadata, for example `withdrawn_modules`. Treat a listed file as `pause`, and refuse to publish a release that lists one.
+The [release contract](../contracts/releases/README.md) uses this schema and these checks directly. Its planner also confirms that a download is really there.
 
 ## Use the examples
 

@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>PDFs and printing</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>PDFs and printing</h1>
+<p id="result" role="status">Ready</p>
+<p class="screen"><a id="view" href="/notes.pdf">Read a 3-page PDF</a> · <a id="page2" href="/notes.pdf#page=2">Open it at page 2</a>
+  · <a id="attachment" href="/notes-attachment.pdf">Download the PDF</a> · <a id="broken" href="/broken.pdf">Damaged PDF</a></p>
+<p class="screen"><button id="print">Print this page</button></p>
+<p class="paper">This line appears only on paper.</p>
+<section><h2>First sheet</h2><p>Garden inventory, first of two sheets.</p></section>
+<section><h2>Second sheet</h2><p>This heading starts a new sheet.</p></section>
+<style>
+  .paper { display: none; }
+  @media print {
+    .screen, #result { display: none; }
+    .paper { display: block; }
+    section + section { break-before: page; }
+  }
+</style>
+<script>
+  window.printed = [];
+  for (const type of ['beforeprint', 'afterprint']) addEventListener(type, () => printed.push(type));
+  on('#print', () => { print(); return 'Print closed'; });
+</script>
+</html>

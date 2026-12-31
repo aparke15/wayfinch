@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Downloads</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Downloads</h1>
+<p id="result" role="status">Ready</p>
+<h2>Should succeed</h2>
+<ul>
+  <li><a id="notes" href="/file/notes.txt">Small text file</a>
+  <li><a id="unicode" href="/file/unicode">Name outside the Latin alphabet</a>
+  <li><a id="unsafe" href="/file/unsafe-name">Name with reserved characters</a>
+  <li><a id="large" href="/file/large.bin">4 MB file</a>
+  <li><a id="slow" href="/file/slow.bin">Slow 4 MB file, for pausing, canceling and closing the browser</a>
+  <li><button id="blob">File made by the page</button>
+  <li><button id="several">Three files from one click</button>
+</ul>
+<h2>Should fail, and say so</h2>
+<ul>
+  <li><a id="missing" href="/file/missing.txt" download>Missing on the server</a>
+  <li><a id="forbidden" href="/file/forbidden.txt" download>Not allowed by the server</a>
+  <li><a id="cut" href="/file/cut.bin">Connection always drops</a>
+  <li><a id="resume" href="/file/resume.bin">Connection drops once, then can resume</a>
+  <li><a id="offline" href="http://market.localhost:9/never.txt" download>Server that does not answer</a>
+</ul>
+<h2>Should be questioned</h2>
+<p><a id="script" href="/file/script">A .bat file that does nothing</a>. Do not open it.</p>
+<script>
+  find('#resume').href += '?' + crypto.randomUUID();
+  function save(content, name) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([content]));
+    link.download = name;
+    link.click();
+  }
+  on('#blob', () => { save('Made in the page.\n', 'page-made.txt'); return 'Sent page-made.txt'; });
+  on('#several', async () => {
+    for (const name of ['first', 'second', 'third']) {
+      save(name + '\n', name + '.txt');
+      await new Promise(done => setTimeout(done, 300));
+    }
+    return 'Sent three files';
+  });
+</script>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Media</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Media</h1>
+<p id="result" role="status">Ready</p>
+<h2>MP4 (H.264 and AAC)</h2>
+<video id="mp4" src="/clip.mp4" controls preload="metadata"><track default kind="captions" srclang="en" label="English" src="/captions.vtt"></video>
+<h2>WebM (VP9 and Opus)</h2>
+<video id="webm" src="/clip.webm" controls preload="metadata"></video>
+<h2>Damaged clip</h2>
+<video id="broken" src="/clip-cut.webm" controls preload="none"></video>
+<p><button id="autoplay">Try to start with sound</button> <button id="full">Full screen</button>
+  <button id="pip">Picture in picture</button> <button id="drm">Check protected playback</button></p>
+<script>
+  on('#autoplay', () => find('#mp4').play().then(() => 'Playing'));
+  on('#full', () => find('#mp4').requestFullscreen().then(() => 'Full screen'));
+  on('#pip', () => find('#mp4').requestPictureInPicture().then(() => 'Picture in picture'));
+  window.protectedPlayback = system => navigator.requestMediaKeySystemAccess(system, [{
+    initDataTypes: ['cenc'], videoCapabilities: [{contentType: 'video/mp4; codecs="avc1.4D401E"'}],
+  }]).then(() => 'available', error => error.name);
+  on('#drm', async () => 'Clear Key: ' + await protectedPlayback('org.w3.clearkey') +
+      '\nWidevine: ' + await protectedPlayback('com.widevine.alpha'));
+</script>
+</html>

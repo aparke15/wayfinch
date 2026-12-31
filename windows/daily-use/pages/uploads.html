@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Uploads</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Uploads</h1>
+<p id="result" role="status">Ready</p>
+<label>One file <input id="one" type="file"></label>
+<label>Several files <input id="many" type="file" multiple></label>
+<label>A folder <input id="folder" type="file" webkitdirectory></label>
+<div id="drop" tabindex="0">Drop files here</div>
+<h2>Should fail, and say so</h2>
+<label>Refused by the server <input id="refuse" type="file"></label>
+<label>Connection drops <input id="cut" type="file"></label>
+<script>
+  async function upload(files, to = '/upload') {
+    say('Uploading…');
+    const form = new FormData();
+    for (const file of files) form.append('file', file, file.webkitRelativePath || file.name);
+    try {
+      const reply = await fetch(to, {method: 'POST', body: form});
+      const data = await reply.json();
+      window.uploaded = data.files;
+      say(reply.ok ? data.files.map(file => file.name + ' · ' + file.size + ' bytes · ' + file.sha256.slice(0, 12)).join('\n')
+          : 'Refused: ' + data.error);
+    } catch (error) {
+      say('Upload failed: ' + error.message);
+    }
+  }
+  for (const [id, to] of [['one'], ['many'], ['folder'], ['refuse', '/upload/refuse'], ['cut', '/upload/cut']]) {
+    find('#' + id).addEventListener('change', event => upload(event.target.files, to));
+    find('#' + id).addEventListener('cancel', () => say('No file chosen'));
+  }
+  const drop = find('#drop');
+  for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, event => event.preventDefault());
+  drop.addEventListener('drop', event => { event.preventDefault(); upload(event.dataTransfer.files); });
+</script>
+</html>

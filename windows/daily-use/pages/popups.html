@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Pop-ups</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Pop-ups</h1>
+<p id="result" role="status">Ready</p>
+<p><button id="open">Open a window</button> <button id="later">Open a window by itself in 6 seconds</button>
+  <a id="plain" href="/popups.html?plain" target="_blank">Link to a new tab</a></p>
+<p><a id="cross" href="#">Go to Garden's cookie page</a></p>
+<script>
+  // A click permits a pop-up for 5 seconds, so 6 seconds is too late.
+  if (location.search === '?child') document.title = 'Pop-up window';
+  window.attempt = () => {
+    const child = window.open('/popups.html?child', 'child' + Math.random(), 'width=420,height=320');
+    window.child = child;
+    return child ? 'Pop-up opened' : 'Pop-up blocked';
+  };
+  on('#open', attempt);
+  on('#later', () => { setTimeout(() => say(attempt()), 6000); return 'Wait 6 seconds without clicking'; });
+  find('#cross').href = other('garden') + '/cookies/read';
+</script>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sign-in</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Sign-in</h1>
+<p id="result" role="status">Ready</p>
+<p>Account: <strong id="account">…</strong></p>
+<form method="post" action="/signin">
+  <label>Email <input id="email" name="email" autocomplete="username"></label>
+  <label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label>
+  <button id="submit">Sign in</button>
+</form>
+<p><a id="provider" href="#">Sign in through Garden accounts</a> · <button id="popup">Sign in with a pop-up</button>
+  · <a id="signout" href="/signout">Sign out</a> · <a href="/passkeys.html">Passkeys</a></p>
+<script>
+  const provider = other('accounts') + '/authorize?state=';
+  // Compare the state on return, as a real relying site would.
+  find('#provider').href = provider + 'redirect';
+  if (location.search === '?cancelled') say('Sign-in cancelled');
+  window.signedIn = fetch('/session').then(reply => reply.json()).then(({account}) => {
+    find('#account').textContent = account ?? 'signed out';
+    return account;
+  });
+  on('#popup', () => { open(provider + 'popup', 'provider', 'width=460,height=560'); });
+  addEventListener('message', ({origin, data}) => {
+    if (origin !== location.origin || !('signIn' in data)) return;
+    find('#account').textContent = data.signIn ?? 'signed out';
+    say(data.signIn ? 'Signed in through the pop-up' : 'Sign-in cancelled');
+  });
+</script>
+</html>

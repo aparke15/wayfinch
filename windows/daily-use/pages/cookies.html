@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Cookies and site data</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Cookies and site data</h1>
+<p id="result" role="status">Ready</p>
+<p><button id="set">Save cookies</button> <button id="read">Read cookies</button> <button id="clear">Clear cookies</button>
+  <button id="store">Save site data</button> <button id="stored">Read site data</button></p>
+<p><button id="embed">Load another site inside this page</button></p>
+<p><a id="cross" href="#">Arrive here from another site</a></p>
+<script>
+  const list = async () => Object.keys(await (await fetch('/cookies/read')).json()).sort().join(', ') || 'none';
+  on('#set', async () => { await fetch('/cookies/set'); return 'Saved: ' + await list(); });
+  on('#read', async () => 'Sent to the server: ' + await list());
+  on('#clear', async () => { await fetch('/cookies/clear'); return 'Left: ' + await list(); });
+  const database = () => new Promise((done, fail) => {
+    const open = indexedDB.open('garden', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('notes');
+    open.onsuccess = () => done(open.result);
+    open.onerror = () => fail(open.error);
+  });
+  const finish = request => new Promise((done, fail) => {
+    request.onsuccess = () => done(request.result);
+    request.onerror = () => fail(request.error);
+  });
+  on('#store', async () => {
+    localStorage.setItem('note', 'saved');
+    await finish((await database()).transaction('notes', 'readwrite').objectStore('notes').put('saved', 'note'));
+    return 'Saved site data';
+  });
+  on('#stored', async () => 'Local storage: ' + (localStorage.getItem('note') ?? 'empty') + '\nDatabase: ' +
+      (await finish((await database()).transaction('notes').objectStore('notes').get('note')) ?? 'empty'));
+  on('#embed', () => {
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.src = other('market') + '/cookies/embedded';
+    document.body.append(frame);
+  });
+  addEventListener('message', ({origin, data}) => {
+    if (origin !== other('market')) return;
+    window.embedded = data;
+    say('Other site inside this page: its new cookie was ' + (data.embedded ? 'kept' : 'blocked') +
+        ', its earlier cookie was ' + (data.first ? 'sent' : 'not sent'));
+  });
+  find('#cross').href = other('market') + '/popups.html?back';
+</script>
+</html>

@@ -83,7 +83,7 @@ Enter one network filter per line before turning it on. For example, `||ads.exam
 
 Wayfinch’s optional package uses Brave’s [adblock-rust](https://github.com/brave/adblock-rust) library with its own local rule list. Changing it leaves the shell’s Shields settings alone.
 
-The [request hook](../windows/browser/filter.cc) uses the browser’s top-frame origin. It checks eligible HTTP(S) subresources, subframes and each redirect they follow. Tests distinguish scripts, frames, beacons, link pings and fetch requests. It skips top-level documents, opaque or missing origins, WebSockets and private profiles. On an engine error the host passes the request along. A dedicated worker handles verdicts independently of Recall searches.
+The [request hook](../windows/browser/filter.cc) uses the browser’s top-frame origin. It checks eligible HTTP(S) subresources, subframes and each redirect they follow. Tests distinguish scripts, frames, beacons, link pings and fetch requests. It skips top-level documents, opaque or missing origins, WebSockets and private profiles. On an engine error the host passes the request along. A dedicated worker handles verdicts independently of Recall searches. See the [blocking scope](request-blocking.md).
 
 ### Recall
 
@@ -111,7 +111,7 @@ Wayfinch leaves component updates and Safe Browsing enabled. In fresh headless W
 
 In a 35-minute regular session we also saw a request to `safebrowsing.brave.com` for threat-list updates, followed by a retry. The first check normally starts after a delay of one to five minutes. The browser kept running throughout the test.
 
-These are engine services. Shields can check for updates even if you never install Wayfinch’s request blocking package. The component updater does not update Wayfinch itself. Wayfinch no longer starts the upstream new-tab artwork service on its own or supplies a default URL for experiment seeds. An explicit experiment server override still works.
+These are engine services, listed with proposed keep, replace and disable decisions in the [service register](services.md). Shields can check for updates even if you never install Wayfinch’s request blocking package. The component updater does not update Wayfinch itself. Wayfinch no longer starts the upstream new-tab artwork service on its own or supplies a default URL for experiment seeds. An explicit experiment server override still works.
 
 The [network test](../windows/test-network.mjs) blocks DNS, rejects connections at a local proxy and compares the attempted requests and component IDs on first use and restart. This measures attempts with missing components. Successful downloads, follow-up requests and ordinary browsing still need separate testing.
 

@@ -125,6 +125,7 @@ impl Store {
         Ok(Self {
             db,
             stem_ready: false,
+            long_filter: false,
         })
     }
 

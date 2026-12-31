@@ -45,6 +45,11 @@ sqlite3mc-src = { version = "=207.1.0", optional = true }
 name = "recall"
 required-features = ["recall"]
 
+[[bench]]
+name = "recall_search"
+harness = false
+required-features = ["recall"]
+
 [[test]]
 name = "blocking"
 required-features = ["blocking"]

@@ -1,6 +1,8 @@
-# Rust notice inventories
+# Notices and license inventories
 
 A developer command lists the Rust crates behind each Windows DLL and points to their license and notice files. **It prepares material for a license review and does not complete one.** An SPDX expression records what a crate’s author declared. It is not legal clearance.
+
+The [rights inventory](rights-inventory.md) covers the whole preview bundle, file by file, with the evidence for each open question.
 
 ## Run it
 
@@ -36,6 +38,8 @@ The destination must be new or empty. The output is flat UTF-8 `.txt` and `.html
 | `readme.txt` | What is covered, source links, DLL hashes and versions |
 | `release-check.txt` | Open points found in this kit. **It never reports a kit as cleared.** |
 | `base-notices.txt`, `blocking-notices.txt`, `recall-notices.txt` | Crates and full license texts for each DLL present. Recall’s file also quotes the SQLite component notices. |
+| `file-inventory.txt` | Every kit file with its SHA-256, source, terms and notice. A file nobody has traced is marked **OPEN** and listed in `release-check.txt`. |
+| `engine-additions.txt` | Notices the engine’s credits page leaves out, for the files in this kit |
 | `engine-credits.html` | The credits page copied from the kit’s own `resources.pak`, also at `chrome://credits` in the browser. Omitted if the build has only Chromium’s sample page. |
 | `rust-standard-library.html` | The toolchain’s standard library notices |
 | `wayfinch-license.txt`, `plus-jakarta-sans-license.txt` | Wayfinch’s license, which is the same text as Brave Core’s, and the wordmark font’s license |
@@ -46,6 +50,8 @@ Other scripts can call `write_notices(kit, destination)`. It raises `NoticeError
 - the Rust compiler commit and crate versions named inside each DLL against the toolchain and lockfile
 - Recall’s SQLite source ID against the cached source
 - quoted crate files against the archives pinned by `Cargo.lock`, when Cargo still has those archives
+
+It also compares each engine file with the credits page and opens a point for any project without a notice. [engine_files.tsv](../windows/engine_files.tsv) records which projects are in which file. If the kit’s Chromium version differs from the recorded one, the release check says so. [Trace the new engine](#when-dependencies-change) before relying on the map.
 
 Most crates leave no name in a DLL, so these checks support the crate list without proving it. Run the command with the checkout and toolchain that built the kit. Reading the engine credits needs Python’s `brotli` module or a `brotli` command on `PATH`.
 
@@ -62,28 +68,61 @@ The tests read `target/phase-build/work-secure/kit` when it exists. Set `WAYFINC
 | Build-only crates | Build scripts, procedural macros and their dependencies. Macros can emit code into a DLL. |
 | Dev-only crates | Used only by tests or examples. |
 
-Notice paths are relative to the crate’s folder in Cargo’s registry cache. The command recognizes license texts by distinctive wording and does not check that they are complete.
+Notice paths are relative to the crate’s folder in Cargo’s registry cache. **Notices added or checked** lists points already settled for that exact version. The command recognizes license texts by distinctive wording and does not check that they are complete.
 
 ## Remaining gaps
 
-These come from the lockfile as of December 31, 2026. The generated reports are the current list.
+These were open on December 31, 2026, for the 0.1.0.2 and 0.1.0.3 previews. `release-check.txt` lists what a new kit still has open. The owners are **proposed roles**. Someone still has to accept each one. The [rights inventory](rights-inventory.md#evidence-for-the-owner) holds the evidence for the owner’s questions.
 
-- **Blocking.** `flatbuffers` and `seahash` include no license file. The kit notices add standard texts, which lack any copyright lines from upstream. Obtain the original files.
-- **Blocking and Recall.** `psl` embeds rules from the Public Suffix List without a notice for that data. `regex-syntax` includes a Unicode data license that its declared expression omits.
-- **Recall’s native code.** The SQLite3 Multiple Ciphers source combines SQLite with code from many authors. Its SHA-2 code has BSD-style terms missing from the crate’s declared expression and license files. The crate has no full CC0, Unlicense or Apache text. Its ChaCha20 code is labelled as libsodium but has no libsodium license text. The report gives a line number for each component.
-- **Every DLL.** The Rust standard library is linked but absent from Cargo’s graph. Review the toolchain’s `COPYRIGHT-library.html`. Check separately which Microsoft runtime files the installer carries.
+### Needs the project owner
 
-Source comments naming other authors are listed as leads. That search is not exhaustive. The inventory reports do not cover Chromium, Brave, browser artwork or the installer.
+These need legal judgment. An agent or a script can’t close them.
 
-These gaps come from inspecting a kit on December 31, 2026. `release-check.txt` lists the current ones.
+| Gap | Proposed owner | Next action |
+| --- | --- | --- |
+| **Codec patents.** `ffmpeg.dll` decodes H.264 and AAC. OpenH264, compiled from source into two DLLs, encodes H.264. | Project owner, with counsel | Decide whether to license these codecs, use only what Windows supplies or build without them. |
+| **FFmpeg under the LGPL.** It ships as a separate, replaceable DLL. No matching source is offered yet. | Project owner decides, release engineer (E7) carries it out | Agree how to offer the source, then publish the exact FFmpeg revision with its local changes and build configuration. |
+| **Microsoft files.** Microsoft’s published lists name all ten. The license terms add conditions, including terms that recipients must accept. Setup shows none. | Project owner, with counsel | Decide whether Wayfinch meets the conditions, or have users install Microsoft’s runtime package. |
+| **Brave names and artwork.** The kit has Brave’s images and services, and `wayfinch.exe` names Brave Software, Inc. as its company. | Project owner. Product identity (B1) makes the changes | Decide which names and images may stay as attribution. Replace the rest. |
+| **MPL source.** Recipients need the source for the covered files, including changes to Brave files. | Project owner decides where. Release engineer (E7) publishes it | Publish the engine revision, the prepared changes and build recipe for each release, then link them from `readme.txt`. |
 
-- **Vulkan developer files.** The kit includes the validation layer and a mock driver. The engine credits have no separate entry for either. Leave them out or add their notices.
-- **Microsoft files.** Ten DLLs identify Microsoft as their publisher, including debugging libraries. Confirm that each may be redistributed.
-- **FFmpeg.** It ships as a separate DLL under LGPL terms and contains H.264 and AAC names. Review its source conditions and codec patents separately.
-- **Build paths.** The remapped preview build removed the local account paths in the Wayfinch DLLs. Two prebuilt engine files, `resources.pak` and the on-device model DLL, still contain the engine checkout path. Rebuild those files and check each new kit before sharing.
-- **Source.** Neither command checks that the matching source, including changes to Brave files, is available to recipients.
-- **Installer.** Files added after the kit need their own review.
+### Needs engineering
+
+| Gap | Proposed owner | Next action |
+| --- | --- | --- |
+| **Rust in the engine.** 34 engine DLLs and `wayfinch.exe` include the standard library from Chromium’s Rust toolchain. The engine credits have no entry for it. | Engine integrator (A2) | Get `COPYRIGHT-library.html` for that toolchain’s commit and add it to the kit notices. |
+| **Developer files.** The Vulkan validation layer and mock driver now have notices, but no shipped file links to them. Four Microsoft DLLs are also [candidates for removal](rights-inventory.md#microsoft-files). | Release engineer (E7) | Leave them out of staging, then test graphics, crash reports and startup. |
+| **Build paths.** `resources.pak` and the on-device model DLL contain the engine checkout path. In `resources.pak` it is inside a WebAssembly module. | Release engineer (E7) | Rebuild from a neutral folder with path remapping and check the new kit. |
+| **Engine trace.** The file map comes from a sibling build output. 584 of its 590 browser files are identical to the preview’s. | Engine integrator (A2) | Run `engine_files.py` on the output that produces the release, before it is cleaned. |
+| **Header-only code.** Projects used only through header files are not traced to a file. | Engine integrator (A2) | Extend the trace to headers, or have the reviewer accept the credits page for them. |
+| **Recall’s native code.** Its component list comes from reading one exact source file and may have missed a notice. | Recall maintainer (D6) | Have a second person read the SQLite3 Multiple Ciphers source against the list. |
+| **Final download.** Nobody has reviewed a finished release bundle. | Distribution reviewer (F8) | Review the exact candidate, including Setup, against `file-inventory.txt`. |
+
+### Closed in the generated notices
+
+The next bundle picks these up. The existing 0.1.0.2 and 0.1.0.3 downloads still have the old notices. **A notice being present does not mean the license is satisfied.**
+
+- **`flatbuffers` and `seahash`.** The kit now has each publisher’s own license file. SeaHash’s names no copyright holder.
+- **`psl`.** The notices quote the Public Suffix List’s own MPL notice and link to its source.
+- **`regex-syntax`.** The Unicode data license is in the crate and printed in full. Only the crate’s declared expression omits it.
+- **SQLite3 Multiple Ciphers.** The notices add full CC0, Unlicense, Apache and libsodium texts and quote the BSD terms of the SHA-2 code.
+- **Vulkan developer files.** The validation layer, its bundled libraries and the mock driver have full notices.
+- **Engine projects missing from the credits page.** The trace found [more of these](rights-inventory.md#what-the-credits-page-leaves-out), and `engine-additions.txt` covers them.
+- **Setup.** It is Wayfinch’s own source plus the Wayfinch icon and carries no third-party library.
+
+Source comments naming other authors are listed as leads. That search is not exhaustive.
 
 ## When dependencies change
 
 Run the command again after changing `Cargo.lock`, features, the toolchain or [core/build.rs](../core/build.rs). The native-code findings apply to exact versions and to the current build script. Any change there reopens a gap. Read the new source before updating `NATIVE`, `SQLITE_PARTS` and their digests in the command.
+
+A new crate version drops its entries in `UPSTREAM` and `EXTRA_TERMS`, so the gap opens again. Get the new version’s own license file before adding an entry back.
+
+After an engine upgrade, trace the files again while the build output still exists. The command only reads that output.
+
+```powershell
+python windows/engine_files.py target/release-kit/browser "$src\out\Component"
+python -m unittest discover -s windows -p test_engine_files.py
+```
+
+Then recheck `ENGINE_EXTRAS` in [distribution_notices.py](../windows/distribution_notices.py) and the texts in [windows/licenses](../windows/licenses) against the new sources.

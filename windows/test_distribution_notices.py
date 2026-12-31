@@ -61,7 +61,7 @@ def make_kit(root, optional=(), page=PAGE):
 def crate(**changes):
     return {"name": "demo", "version": "1.0.0", "license": "MIT", "source": "crates.io", "checksum": None,
             "role": "runtime", "proc_macro": False, "texts": [], "texts_cover_license": False,
-            "texts_missing": ["MIT"], "attributions": [], "gaps": [], "features": [], **changes}
+            "texts_missing": ["MIT"], "texts_supplied": {}, "notes": [], "attributions": [], "gaps": [], "features": [], **changes}
 
 
 class Scratch(unittest.TestCase):
@@ -229,6 +229,67 @@ class CrateTests(Scratch):
         self.assertIn("From: a; c", "\n".join(texts.render()))
 
 
+class EngineTests(Scratch):
+    record = {"base.dll": ("//base:base", "Chromium", ["Known", dist.RUST_LIBRARY]),
+              "chrome.dll": ("//chrome:chrome_dll", "Brave, Chromium", ["Known", "regex"])}
+
+    def test_every_file_gets_a_row_and_unknown_ones_a_gap(self):
+        names = ["browser/base.dll", "browser/chrome.dll", "browser/msdia140.dll", "browser/new.dll",
+                 "browser/wayfinch.dll", "packages/recall.dll"]
+        rows, gaps = dist.map_files(names, {"Known"}, self.record)
+        self.assertEqual([row[0] for row in rows], names)
+        notice = {row[0].split("/")[1]: row[3] for row in rows}
+        self.assertEqual(notice["chrome.dll"], "engine-additions.txt, engine-credits.html")
+        self.assertIn("OPEN: " + dist.RUST_LIBRARY, notice["base.dll"])
+        self.assertIn("OPEN", notice["msdia140.dll"])
+        self.assertIn("OPEN", notice["new.dll"])
+        self.assertIn("recall-notices.txt", notice["recall.dll"])
+        self.assertIn("base-notices.txt", notice["wayfinch.dll"])
+        self.assertEqual(len(gaps), 2)
+        self.assertIn("new.dll", gaps[0])
+
+    def test_a_project_without_a_credit_or_notice_is_a_gap(self):
+        _, gaps = dist.map_files(["browser/chrome.dll"], set(), self.record)
+        self.assertEqual(gaps, ["Known is in chrome.dll but has no entry in the engine credits or added notice."])
+        # An added notice counts only for the file it was written for.
+        _, gaps = dist.map_files(["browser/other.dll"], set(), {"other.dll": ("//o:o", "", ["regex"])})
+        self.assertIn("regex is in other.dll", gaps[0])
+
+    def test_vulkan_notices_follow_the_files(self):
+        text = dist.engine_notices(["browser/VkLayer_khronos_validation.dll"], "1.2.3.4")
+        for words in ("Gregory Popovitch", "2017-2024 Advanced Micro Devices", "Yann Collet", "Boost Software License",
+                      "Apache License", dist.STATUS):
+            self.assertIn(words, text)
+        self.assertNotIn("Vulkan Validation", dist.engine_notices(["browser/chrome.dll"], "1.2.3.4"))
+
+    def test_shipped_font_copyrights_are_printed(self):
+        text = dist.engine_notices(["browser/resources.pak"], "1.2.3.4")
+        for name in ("Inter", "Manrope", "Poppins"):
+            self.assertRegex(text, rf"{name}: Copyright 20\d\d The {name} Project Authors")
+
+    def test_every_license_file_is_used(self):
+        used = {name for *_, names in dist.ENGINE_EXTRAS for name in names} | {"libsodium.txt"}
+        used |= {file for items in notices.UPSTREAM.values() for file, _ in items.values()}
+        self.assertEqual(used, {path.name for path in notices.LICENSES.iterdir()})
+
+    def test_record_is_complete_and_matches_the_added_notices(self):
+        version, record = dist.engine_record()
+        self.assertRegex(version, r"^\d+\.0\.\d+\.\d+$")
+        for name, (target, origins, projects) in record.items():
+            self.assertTrue(target and (origins or projects) or name in dist.MICROSOFT, name)
+            self.assertFalse([item for item in projects if item.startswith("unnamed")], name)
+        for project, files, _, _ in dist.ENGINE_EXTRAS:
+            for file in files:
+                self.assertIn(file.removeprefix("browser/"), record, project)
+
+    def test_unlisted_microsoft_files_stay_open(self):
+        runtime = {"paths": [], "microsoft": [("ucrtbased.dll", "1", "0"), ("dbghelp.dll", "1", "0")], "vulkan": [],
+                   "codecs": [], "ffmpeg": False, "engine": [], "signed": True, "company": "", "files": 1}
+        text = " ".join(dist.release_check({"base": b""}, {"base": []}, PAGE, runtime).split())
+        self.assertRegex(text, r"ucrtbased\.dll, version 1, SHA-256 0\. OPEN")
+        self.assertIn("Debugging Tools for Windows", text)
+
+
 class OutputTests(Scratch):
     def test_destination_must_be_new_or_empty(self):
         out = self.root / "out"
@@ -297,6 +358,14 @@ class RealKitTests(unittest.TestCase):
         self.assertIn("Optional packages in this kit: none", base)
         self.assertNotIn("recall", base)
 
+    def test_every_kit_file_is_mapped(self):
+        listed = set(dist.re.findall(r"^(\S+)\n    SHA-256 [0-9a-f]{64}$", self.text("file-inventory.txt"), dist.re.M))
+        files = {path.relative_to(KIT).as_posix() for folder in ("browser", "packages")
+                 for path in (KIT / folder).rglob("*") if path.is_file()}
+        self.assertEqual(listed, files)
+        self.assertNotIn("UNKNOWN", self.text("file-inventory.txt"))
+        self.assertNotIn("No recorded source", self.text("release-check.txt"))
+
     def test_packages_do_not_share_crates_by_accident(self):
         self.assertNotIn("\nadblock ", self.text("base-notices.txt"))
         self.assertNotIn("SQLite3 Multiple Ciphers", self.text("base-notices.txt"))
@@ -307,6 +376,8 @@ class RealKitTests(unittest.TestCase):
             self.assertNotIn("\nadblock ", recall)
             self.assertIn("Copyright (C) 2005, 2007 Olivier Gay", recall)
             self.assertIn("chacha-merged.c version 20080118", recall)
+            self.assertIn("Frank Denis <j at pureftpd dot org>", recall)
+            self.assertIn("CC0 1.0 Universal", recall)
             self.assertNotIn("miniz (line", recall)
 
     def test_every_numbered_text_exists(self):

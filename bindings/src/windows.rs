@@ -193,3 +193,53 @@ fn dpapi(bytes: &mut [u8], protect: bool) -> io::Result<Zeroizing<Vec<u8>>> {
     unsafe { LocalFree(result.pbData.cast()) };
     Ok(owned)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn save(profile: &Path, name: &str, raw: &[u8]) -> Vec<u8> {
+        let path = profile.join(name);
+        stage_protected(profile, &mut raw.to_vec(), MAX_REVIEW)
+            .unwrap()
+            .persist(&path)
+            .unwrap();
+        fs::read(path).unwrap()
+    }
+
+    #[test]
+    fn a_protected_value_that_is_not_a_key_is_an_error_and_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        for len in [1, 31, 33, 64] {
+            let saved = save(dir.path(), FILE, &vec![7; len]);
+            let mut slot = WindowsKeySlot::new(dir.path());
+            let error = slot.load().unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+            assert!(slot.install_new(&[8; 32]).is_err());
+            assert_eq!(fs::read(dir.path().join(FILE)).unwrap(), saved);
+        }
+    }
+
+    #[test]
+    fn a_review_from_another_version_is_an_error_and_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let current = json!({"version": 1, "sensitive": "a.example", "excluded": ""});
+        save(dir.path(), REVIEW_FILE, current.to_string().as_bytes());
+        assert!(Review::load(dir.path()).unwrap().is_some());
+        for (name, value) in [
+            ("version", json!(0)),
+            ("version", json!(2)),
+            ("version", json!("1")),
+            ("excluded", json!(null)),
+            ("added", json!("a later field")),
+        ] {
+            let mut other = current.clone();
+            other[name] = value;
+            let saved = save(dir.path(), REVIEW_FILE, other.to_string().as_bytes());
+            let error = Review::load(dir.path()).err().unwrap();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{other}");
+            assert_eq!(fs::read(dir.path().join(REVIEW_FILE)).unwrap(), saved);
+        }
+    }
+}

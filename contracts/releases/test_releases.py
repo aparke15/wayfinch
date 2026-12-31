@@ -230,7 +230,7 @@ class SchemaTests(unittest.TestCase):
                 yield from places(value[key], (*path, key))
 
         for path in places(self.example):
-            for new in (None, 0, 1, True, "", "x\n", "1.2.3.4\n", "A" * 300, [], {}, 1 << 40):
+            for new in (None, 0, 1, True, "", "x\n", "1.2.3", "1.2.3.4", "1.2.3.4\n", "A" * 300, [], {}, 1 << 40):
                 changed = copy.deepcopy(self.example)
                 item = changed
                 for key in path[:-1]:
@@ -250,7 +250,14 @@ class SchemaTests(unittest.TestCase):
         for schema in releases.SCHEMAS.values():
             jsonschema.Draft202012Validator.check_schema(schema)
         schema = releases.SCHEMAS["release"]
-        validator = jsonschema.Draft202012Validator(schema)
+        # The library resolves the reference to the module contract by itself.
+        from referencing import Registry, Resource
+        modules = json.loads((releases.module_contract.HERE / "schema.json").read_text("utf-8"))
+        base = "https://contracts.invalid"  # A name for the lookup. Nothing is fetched.
+        registry = Registry().with_resources([
+            (f"{base}/releases/release.schema.json", Resource.from_contents(schema)),
+            (f"{base}/modules/schema.json", Resource.from_contents(modules))])
+        validator = jsonschema.Draft202012Validator({"$ref": f"{base}/releases/release.schema.json"}, registry=registry)
         counts = {True: 0, False: 0}
         for value in self.variants():
             try:
@@ -268,9 +275,58 @@ class SchemaTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             releases.conforms(1, {"multipleOf": 2}, {})
 
-    def test_module_entry_is_still_marked_as_a_placeholder(self):
-        """Remove this once C1's module entry replaces the placeholder."""
-        self.assertIn("PLACEHOLDER_C1_module_entry", releases.SCHEMAS["release"]["$defs"])
+    def test_module_entry_is_the_module_contract(self):
+        """A reference cannot drift. Refuse a second copy of the definition."""
+        definitions = releases.SCHEMAS["release"]["$defs"]
+        self.assertEqual(definitions["module"]["properties"]["entry"],
+                         {"$ref": "../modules/schema.json#/$defs/module_entry"})
+        self.assertEqual(set(definitions), {"build", "sha256", "target", "module"})
+        for name in ("build", "sha256"):
+            self.assertEqual({key: value for key, value in definitions[name].items() if key != "description"},
+                             releases.module_contract.SCHEMA[name])
+
+
+class ModuleTests(unittest.TestCase):
+    """Run the module contract's own examples through the release planner."""
+
+    def setUp(self):
+        contract = releases.module_contract
+        self.examples = {f"{path.parent.name}/{path.stem}": contract.load(path)
+                         for path in (contract.HERE / "examples").glob("*/*.json")}
+        self.payloads = {releases.digest(data): data for data in
+                         (path.read_bytes() for path in (contract.HERE / "payloads").iterdir())}
+
+    def plan(self, case, installed):
+        targets, files = {}, {}
+        for item in case["release"]["modules"]:
+            data = self.payloads.get(item["entry"]["sha256"])
+            if data is not None and "target" in item:
+                targets[item["target"]] = fixtures.pin(data)
+                files[releases.target_file(item["target"], releases.digest(data))] = data
+        return releases.plan_modules(lambda name, limit: files.get(name), {"targets": targets}, case["release"],
+                                     case["files"], installed, case["withdrawn"])
+
+    def test_change_examples_give_the_expected_plan(self):
+        changes = {name: case for name, case in self.examples.items() if name.startswith("changes/")}
+        self.assertGreaterEqual(len(changes), 10)
+        for name, case in changes.items():
+            with self.subTest(name):
+                self.assertEqual(self.plan(case, case["installed"]), case["expect"]["plan"])
+
+    def test_other_examples_match_the_module_planner(self):
+        """Include refused entries. Skip only a made-up hash with nothing to download."""
+        compared = 0
+        for name, case in self.examples.items():
+            usable, _ = releases.module_contract.supported(case["release"])
+            if any("target" in item and item["entry"]["sha256"] not in self.payloads for item in usable.values()):
+                continue
+            for installed in ({"blocking": "0" * 64, "recall": "0" * 64},
+                              {key: item["entry"]["sha256"] for key, item in usable.items()}):
+                with self.subTest(name, installed=installed):
+                    expected = releases.module_contract.plan(case["release"], case["files"], installed, case["withdrawn"])
+                    self.assertEqual(self.plan(case, installed), expected)
+            compared += 1
+        self.assertGreaterEqual(compared, 35)
 
 
 class ChannelTests(unittest.TestCase):

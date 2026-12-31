@@ -53,8 +53,19 @@ def key_id(name):
     return releases.key_id(public(name))
 
 
+def _resolve(value):
+    """Replace @module-name with that module's hash and any other @name with a key ID."""
+    if isinstance(value, list):
+        return [_resolve(item) for item in value]
+    if not isinstance(value, str) or not value.startswith("@"):
+        return value
+    if value.startswith("@module-"):
+        return releases.digest(MODULES[value.removeprefix("@module-")])
+    return key_id(value[1:])
+
+
 def edit(document, changes):
-    """Set values by JSON Pointer. null removes one and @name stands for a key ID."""
+    """Set values by JSON Pointer. null removes one."""
     for pointer, value in changes.items():
         *parents, last = (part.replace("~1", "/").replace("~0", "~") for part in pointer[1:].split("/"))
         item = document
@@ -63,8 +74,10 @@ def edit(document, changes):
         last = int(last) if isinstance(item, list) else last
         if value is None:
             del item[last]
+        elif isinstance(item, list) and last == len(item):
+            item.append(_resolve(value))
         else:
-            item[last] = key_id(value[1:]) if isinstance(value, str) and value.startswith("@") else value
+            item[last] = _resolve(value)
 
 
 def envelope(signed, signers):
@@ -105,13 +118,16 @@ def _roots(case):
 def _package(case, release):
     manifest = {"schema": 1, "product": release["product"], "platform": release["platform"],
                 "build": release["build"], "version": release["version"], "files": []}
+    included = {f"packages/{module}.dll": MODULES[module] for module in case.get("include", [])}
+    manifest["files"] = [{"path": path, "size": len(data), "sha256": releases.digest(data)}
+                         for path, data in included.items()]
     edit(manifest, case.get("edit", {}).get("manifest", {}))
     manifest = releases.encode(manifest)
     name = case.get("sign", {}).get("package", ["package-a"])[0]
     signature = private(name).sign(manifest, padding.PKCS1v15(), hashes.SHA256())
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w") as archive:
-        for path, data in (("manifest.json", manifest), ("manifest.sig", signature)):
+        for path, data in (*included.items(), ("manifest.json", manifest), ("manifest.sig", signature)):
             archive.writestr(zipfile.ZipInfo(path, (1980, 1, 1, 0, 0, 0)), data)
     return output.getvalue(), manifest, key_id(name)
 
@@ -141,7 +157,8 @@ def write_case(name, case, folder):
         return signed, envelope(signed, sign.get(kind, KEYS[kind]))
 
     targets, targets_raw = role("targets", 10, targets={path: pin(data) for path, data in files.items()}, wayfinch={
-        "channel": "beta", "releases": [{"schema": 1, "target": release_target}], "rollout": 100, "restore_floor": 10})
+        "channel": "beta", "releases": [{"schema": 1, "target": release_target}], "rollout": 100, "restore_floor": 10,
+        "withdrawn_modules": []})
     snapshot, snapshot_raw = role("snapshot", 20, wayfinch={"channel": "beta"},
                                   meta={"targets.json": pin(targets_raw, targets["version"])})
     timestamp, timestamp_raw = role("timestamp", 40, wayfinch={"channel": "beta", "paused_through": 0},
@@ -180,8 +197,10 @@ def write_case(name, case, folder):
         "trusted": {"timestamp": {"version": 39, "sha256": ZERO}, "snapshot": 19, "targets": 9},
         # Recall did not change in this release. Request blocking did.
         "modules": {"blocking": ZERO, "recall": releases.digest(MODULES["recall"])},
+        "withdrawn_modules": [],
         **copy.deepcopy(case.get("client", {})),
     }
+    client["withdrawn_modules"] = _resolve(client["withdrawn_modules"])
     if client["high_mark"] == "@manifest":
         client["high_mark"] = releases.digest(manifest)
     if client["trusted"].get("timestamp", {}).get("sha256") == "@timestamp":
@@ -195,7 +214,7 @@ def write_case(name, case, folder):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     (folder / "trusted-root.json").write_bytes(roots[0])
-    if check == "restore":
+    if check in ("restore", "publication"):
         previous = copy.deepcopy(release)
         edit(previous, {"/build": 11, "/version": "0.2.0.11", **case.get("previous", {})})
         (folder / "previous.json").write_text(json.dumps(previous, indent=2) + "\n", "ascii", newline="\n")

@@ -169,7 +169,7 @@
         },
         "wayfinch": {
           "type": "object",
-          "required": ["channel", "releases", "rollout", "restore_floor"],
+          "required": ["channel", "releases", "rollout", "restore_floor", "withdrawn_modules"],
           "properties": {
             "channel": {"$ref": "#/$defs/channel"},
             "releases": {
@@ -182,7 +182,11 @@
               }
             },
             "rollout": {"description": "Percentage of installations offered this release automatically.", "type": "integer", "minimum": 0, "maximum": 100},
-            "restore_floor": {"description": "Going back to a build below this one is refused.", "$ref": "#/$defs/count"}
+            "restore_floor": {"description": "Going back to a build below this one is refused.", "$ref": "#/$defs/count"},
+            "withdrawn_modules": {
+              "description": "SHA-256 of every module file that must no longer be installed or started. Entries are never removed.",
+              "type": "array", "maxItems": 1024, "uniqueItems": true, "items": {"$ref": "#/$defs/sha256"}
+            }
           }
         }
       }

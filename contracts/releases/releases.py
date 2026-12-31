@@ -9,6 +9,7 @@ import argparse
 import copy
 from datetime import datetime, timedelta, timezone
 import hashlib
+import importlib.util
 import io
 import json
 from pathlib import Path, PurePosixPath
@@ -27,6 +28,18 @@ MAX_ROOTS = 64
 MAX_DEPTH = 10
 RELEASE_SCHEMAS = (1,)
 IDENTITY = ("channel", "product", "platform")
+MODULE_SCHEMA = "../modules/schema.json"
+
+
+def _load_module_contract():
+    """Use the module contract itself, so there is no second copy of its rules."""
+    spec = importlib.util.spec_from_file_location("wayfinch_module_contract", HERE.parent / "modules" / "validate.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+module_contract = _load_module_contract()
 
 
 class Refused(ValueError):
@@ -116,7 +129,10 @@ def conforms(value, rule, root, where="value"):
     if set(rule) - _KEYWORDS:
         raise TypeError(f"Unsupported schema keywords {set(rule) - _KEYWORDS}")
     if "$ref" in rule:
-        conforms(value, root["$defs"][rule["$ref"].removeprefix("#/$defs/")], root, where)
+        file, name = rule["$ref"].split("#/$defs/")
+        # Only the module contract may be referred to from another file.
+        other = {"": root, MODULE_SCHEMA: {"$defs": module_contract.SCHEMA}}[file]
+        conforms(value, other["$defs"][name], other, where)
     if "type" in rule:
         need(type(value) is _TYPES[rule["type"]])
     need("const" not in rule or _same(value, rule["const"]))
@@ -302,6 +318,8 @@ def _update_targets(read, client, root, now, offline):
         raise Refused("targets-rollback")
     _require_fresh(targets, "targets", now)
     trusted["targets"] = targets["version"]
+    # A withdrawal is permanent, even if a later list leaves it out.
+    client["withdrawn_modules"] = sorted({*client["withdrawn_modules"], *targets["wayfinch"]["withdrawn_modules"]})
     return targets
 
 
@@ -358,7 +376,7 @@ def _release(read, targets, client):
 def check_package(raw, release, root):
     """Check the package's own signature with a key this channel lists for packages.
 
-    Setup must still check the files, catalog and paths, as it does today.
+    Return the files its manifest lists. Setup must still check the files, catalog and paths, as it does today.
     """
     package = release["package"]
     key = root["wayfinch"]["package_keys"].get(package["signed_by"])
@@ -387,36 +405,46 @@ def check_package(raw, release, root):
         raise Refused("package-invalid", str(exc)) from exc
     if any(described.get(name) != release[name] for name in ("product", "platform", "build", "version")):
         raise Refused("package-identity", "the package describes another release")
+    try:
+        files = described.get("files")
+        conforms(files, {"type": "array", "items": {"$ref": f"{MODULE_SCHEMA}#/$defs/file"}}, {}, "files")
+        if len({file["path"].lower() for file in files}) != len(files):
+            raise ValueError("a file is listed twice")
+    except ValueError as exc:
+        raise Refused("package-invalid", str(exc)) from exc
+    return files
 
 
-def _module(item, release, targets):
-    """Return a usable module entry, or raise Refused."""
-    _checked("module-invalid", item, "release", "module")
-    entry = item["entry"]
-    if not entry["host"]["min_build"] <= release["build"] <= entry["host"]["max_build"]:
-        raise Refused("module-host")
-    if "target" in item:
-        listed = targets["targets"].get(item["target"])
-        if listed is None or listed["length"] != entry["size"] or listed["hashes"]["sha256"] != entry["sha256"]:
-            raise Refused("module-mismatch")
-    return entry
+def _module_target(read, targets, item):
+    """Fetch and check a module's download, or raise Refused."""
+    entry, listed = item["entry"], targets["targets"].get(item["target"])
+    if listed is None or listed["length"] != entry["size"] or listed["hashes"]["sha256"] != entry["sha256"]:
+        raise Refused("module-mismatch", "the release and targets disagree")
+    _fetch(read, targets, item["target"], "module")
 
 
-def plan_modules(read, targets, release, installed):
-    """Say what happens to each installed module. Nothing here can stop the browser."""
+def plan_modules(read, targets, release, files, installed, withdrawn):
+    """Say what happens to each installed module. Nothing here can stop the browser.
+
+    This follows plan() in the module contract, and also checks that a download
+    is really there. files comes from the signed package manifest.
+    """
+    usable, _ = module_contract.supported(release)
+    carried, _ = module_contract.included(files, release)
     plan = {}
     for name, current in installed.items():
-        found = [item for item in release["modules"] if isinstance(item, dict)
-                 and isinstance(item.get("entry"), dict) and item["entry"].get("id") == name]
         plan[name] = "pause"
-        if len(found) != 1:
+        item = usable.get(name)
+        if item is None or item["entry"]["sha256"] in withdrawn:
             continue
         try:
-            entry = _module(found[0], release, targets)
-            if entry["sha256"] == current:
+            _checked("module-invalid", item, "release", "module")
+            if item["entry"]["sha256"] == current:
                 plan[name] = "keep"
-            elif "target" in found[0]:
-                _fetch(read, targets, found[0]["target"], "module")
+            elif name in carried:
+                plan[name] = "update"
+            elif "target" in item:
+                _module_target(read, targets, item)
                 plan[name] = "update"
         except Refused:
             pass
@@ -456,7 +484,7 @@ def check_update(read, client, now, trigger="automatic"):
 
     read(name, limit) returns bytes or None. trigger is automatic, manual, or
     file for a bundle someone chose. Keep the returned state even after a
-    refusal: it may hold a newer root. Installing, not checking, raises
+    refusal: it may hold a newer root or withdrawn modules. Installing, not checking, raises
     high_water.
     """
     if trigger not in ("automatic", "manual", "file"):
@@ -470,8 +498,9 @@ def check_update(read, client, now, trigger="automatic"):
         result = _offer(release, targets, client, trigger)
         decision = {"result": result, "build": release["build"], "urgency": release["urgency"]}
         if result == "update":
-            check_package(_fetch(read, targets, release["package"]["target"], "package"), release, root)
-            decision["modules"] = plan_modules(read, targets, release, client["modules"])
+            files = check_package(_fetch(read, targets, release["package"]["target"], "package"), release, root)
+            decision["modules"] = plan_modules(read, targets, release, files, client["modules"],
+                                               client["withdrawn_modules"])
         return decision, client
     except Refused as exc:
         return {"result": "refused", "code": exc.code}, client
@@ -495,11 +524,12 @@ def check_restore(previous, client):
         return {"result": "refused", "code": exc.code}
 
 
-def check_publication(read, client, now, other_keys=()):
+def check_publication(read, client, now, other_keys=(), published=()):
     """Extra checks before a server publishes. Clients do not rely on them.
 
     client is an up-to-date installation of the last release. other_keys holds
-    the public keys, as PEM text, of every other channel.
+    the public keys, as PEM text, of every other channel. published holds the
+    release descriptions already published on this channel.
     """
     decision, state = check_update(read, client, now, "manual")
     if decision["result"] == "refused":
@@ -542,16 +572,24 @@ def check_publication(read, client, now, other_keys=()):
             raise Refused("publish-publisher", "public releases name their publisher")
         if release["build"] > client["high_water"] and release["profile_floor"] < client["profile_floor"]:
             raise Refused("publish-profile-floor", "the profile floor never decreases")
+        withdrawn = set(targets["wayfinch"]["withdrawn_modules"])
+        if not set(client["withdrawn_modules"]) <= withdrawn:
+            raise Refused("publish-withdrawal", "a withdrawn module stays on the list")
         # A paused or waiting release must be complete too.
-        check_package(_fetch(read, targets, release["package"]["target"], "package"), release, root)
-        names = set()
+        files = check_package(_fetch(read, targets, release["package"]["target"], "package"), release, root)
+        _, problems = module_contract.supported(release)
+        problems += module_contract.included(files, release)[1]
+        for other in published:
+            problems += module_contract.check_versions(other, release)
+        if problems:
+            raise Refused(problems[0].code, str(problems[0]))
         for item in release["modules"]:
-            name = _module(item, release, targets)["id"]
-            if name in names:
-                raise Refused("module-invalid", "listed twice")
-            names.add(name)
+            _checked("module-invalid", item, "release", "module")
             if "target" in item:
-                _fetch(read, targets, item["target"], "module")
+                _module_target(read, targets, item)
+            # A module can still be withdrawn from a release that is already out.
+            if release["build"] > client["high_water"] and item["entry"]["sha256"] in withdrawn:
+                raise Refused("module-withdrawn", "a new release cannot list a withdrawn module")
         return {"result": "publishable", "build": release["build"]}
     except Refused as exc:
         return {"result": "refused", "code": exc.code}
@@ -580,7 +618,8 @@ def check_folder(folder):
     if case["check"] == "restore":
         return check_restore(json.loads((folder / "previous.json").read_text("utf-8")), client), client
     if case["check"] == "publication":
-        return check_publication(read, client, now, case["other_keys"]), client
+        published = [json.loads((folder / "previous.json").read_text("utf-8"))]
+        return check_publication(read, client, now, case["other_keys"], published), client
     return check_update(read, client, now, case["trigger"])
 
 

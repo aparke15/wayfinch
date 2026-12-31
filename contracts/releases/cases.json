@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "$comment": "fixtures.py builds and signs one valid release, then applies these changes. edit happens before signing, tamper and omit after it. In edit, null removes a value and @name is a key ID.",
+  "$comment": "fixtures.py builds and signs one valid release, then applies these changes. edit happens before signing, tamper and omit after it. include puts modules in the package. In edit, null removes a value, @module-name is a module hash and any other @name is a key ID.",
   "cases": {
     "accept-update": {
       "why": "A newer authorized release updates the browser and the one changed module.",
@@ -107,7 +107,7 @@
     "module-listed-twice": {
       "why": "Two entries with one ID are ambiguous, so the module pauses.",
       "client": {"modules": {"recall": "0000000000000000000000000000000000000000000000000000000000000000"}},
-      "edit": {"release": {"/modules/0/entry/id": "recall"}},
+      "edit": {"release": {"/modules/0/entry/id": "recall", "/modules/0/entry/privileges": ["page-read", "profile-storage"]}},
       "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"recall": "pause"}}
     },
     "module-damaged": {
@@ -124,6 +124,68 @@
       "why": "The release and the signed target list disagree about a module.",
       "edit": {"release": {"/modules/0/entry/sha256": "4444444444444444444444444444444444444444444444444444444444444444"}},
       "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-included-in-package": {
+      "why": "The package includes the changed file, so no download is needed.",
+      "include": ["blocking"],
+      "edit": {"release": {"/modules/0/target": null}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "module-included-in-file-bundle": {
+      "why": "An offline bundle updates a module from inside its package.",
+      "trigger": "file",
+      "include": ["blocking"],
+      "edit": {"release": {"/modules/0/target": null}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "module-included-when-download-fails": {
+      "why": "The included copy is used although the download is damaged.",
+      "include": ["blocking"],
+      "tamper": {"blocking.dll": "flip"},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "module-included-differs": {
+      "why": "The included file does not match the module entry, and there is no download.",
+      "include": ["blocking"],
+      "edit": {"release": {"/modules/0/target": null}, "manifest": {"/files/0/sha256": "4444444444444444444444444444444444444444444444444444444444444444"}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-unknown-id": {
+      "why": "This host offers no such module. Only that entry is ignored.",
+      "edit": {"release": {"/modules/2": {"entry": {"id": "vault", "version": "1.0.0", "size": 1, "sha256": "4444444444444444444444444444444444444444444444444444444444444444", "host": {"min_build": 12, "max_build": 12}, "privileges": ["passwords"]}}}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "module-extra-privilege": {
+      "why": "A module asks for more than was reviewed.",
+      "edit": {"release": {"/modules/0/entry/privileges": ["network-filter", "page-read"]}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-too-large": {
+      "why": "A module is larger than 64 MiB.",
+      "edit": {"release": {"/modules/0/entry/size": 67108865}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-unknown-field": {
+      "why": "A module entry has a field the module contract does not define.",
+      "edit": {"release": {"/modules/0/entry/url": "example"}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-withdrawn": {
+      "why": "Recall did not change, but its file was withdrawn. It pauses and the browser updates.",
+      "edit": {"targets": {"/wayfinch/withdrawn_modules": ["@module-recall"]}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "pause"}}
+    },
+    "module-withdrawn-earlier": {
+      "why": "A withdrawal seen before still applies when the new list leaves it out.",
+      "client": {"withdrawn_modules": ["@module-recall"]},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "pause"}}
+    },
+    "module-withdrawn-without-update": {
+      "why": "There is no newer browser. The client still saves the withdrawal and must stop the feature.",
+      "client": {"installed": 12, "high_water": 12, "high_mark": "@manifest"},
+      "edit": {"targets": {"/wayfinch/withdrawn_modules": ["4444444444444444444444444444444444444444444444444444444444444444"]}},
+      "expect_state": {"withdrawn_modules": ["4444444444444444444444444444444444444444444444444444444444444444"]},
+      "expect": {"result": "none", "build": 12, "urgency": "security"}
     },
     "none-already-installed": {
       "why": "This build is already installed.",
@@ -351,6 +413,11 @@
       "edit": {"targets": {"/wayfinch/channel": "staging"}},
       "expect": {"result": "refused", "code": "targets-channel"}
     },
+    "refuse-targets-bad-withdrawal": {
+      "why": "A withdrawn module must be named by its hash.",
+      "edit": {"targets": {"/wayfinch/withdrawn_modules": ["recall"]}},
+      "expect": {"result": "refused", "code": "targets-invalid"}
+    },
     "refuse-targets-unsafe-path": {
       "why": "A path cannot leave the download folder.",
       "edit": {"targets": {"/targets/releases~1..~1x": {"length": 1, "hashes": {"sha256": "0000000000000000000000000000000000000000000000000000000000000000"}}}},
@@ -469,6 +536,17 @@
       "edit": {"release": {"/package/signed_by": "@package-a"}},
       "expect": {"result": "refused", "code": "package-signature"}
     },
+    "refuse-package-malformed-file-list": {
+      "why": "The signed manifest has a malformed file list.",
+      "edit": {"manifest": {"/files": [{"path": "packages/blocking.dll"}]}},
+      "expect": {"result": "refused", "code": "package-invalid"}
+    },
+    "refuse-package-file-listed-twice": {
+      "why": "The signed manifest lists one path twice.",
+      "include": ["blocking", "blocking"],
+      "edit": {"manifest": {"/files": [{"path": "packages/blocking.dll", "size": 1, "sha256": "4444444444444444444444444444444444444444444444444444444444444444"}, {"path": "Packages/blocking.dll", "size": 1, "sha256": "4444444444444444444444444444444444444444444444444444444444444444"}]}},
+      "expect": {"result": "refused", "code": "package-invalid"}
+    },
     "refuse-package-other-build": {
       "why": "The package was signed as another build.",
       "edit": {"manifest": {"/build": 13}},
@@ -576,7 +654,7 @@
     "publish-refuse-duplicate-module": {
       "why": "One module is listed twice.",
       "check": "publication",
-      "edit": {"release": {"/modules/0/entry/id": "recall"}},
+      "edit": {"release": {"/modules/0/entry/id": "recall", "/modules/0/entry/privileges": ["page-read", "profile-storage"]}},
       "expect": {"result": "refused", "code": "module-invalid"}
     },
     "publish-refuse-incompatible-module": {
@@ -584,6 +662,56 @@
       "check": "publication",
       "edit": {"release": {"/modules/0/entry/host/min_build": 13, "/modules/0/entry/host/max_build": 13}},
       "expect": {"result": "refused", "code": "module-host"}
+    },
+    "publish-accept-included-modules": {
+      "why": "The package may include modules as well.",
+      "check": "publication",
+      "include": ["blocking", "recall"],
+      "expect": {"result": "publishable", "build": 12}
+    },
+    "publish-refuse-unknown-module": {
+      "why": "The host offers no such module.",
+      "check": "publication",
+      "edit": {"release": {"/modules/0/entry/id": "vault"}},
+      "expect": {"result": "refused", "code": "module-unknown"}
+    },
+    "publish-refuse-extra-privilege": {
+      "why": "A module asks for more than was reviewed.",
+      "check": "publication",
+      "edit": {"release": {"/modules/0/entry/privileges": ["network-filter", "page-read"]}},
+      "expect": {"result": "refused", "code": "module-privileges"}
+    },
+    "publish-refuse-unlisted-file": {
+      "why": "The package includes a module the release does not list.",
+      "check": "publication",
+      "include": ["blocking"],
+      "edit": {"release": {"/modules/0": null}},
+      "expect": {"result": "refused", "code": "module-unlisted"}
+    },
+    "publish-refuse-reused-module-version": {
+      "why": "The module changed and kept its version.",
+      "check": "publication",
+      "previous": {"/modules/0/entry/sha256": "4444444444444444444444444444444444444444444444444444444444444444"},
+      "expect": {"result": "refused", "code": "module-version"}
+    },
+    "publish-refuse-withdrawn-module": {
+      "why": "A new release cannot list a withdrawn module.",
+      "check": "publication",
+      "edit": {"targets": {"/wayfinch/withdrawn_modules": ["@module-recall"]}},
+      "expect": {"result": "refused", "code": "module-withdrawn"}
+    },
+    "publish-accept-withdrawal-from-current-release": {
+      "why": "Withdraw a module at once from the release already on offer.",
+      "check": "publication",
+      "client": {"installed": 12, "high_water": 12, "high_mark": "@manifest"},
+      "edit": {"targets": {"/wayfinch/withdrawn_modules": ["@module-recall"]}},
+      "expect": {"result": "publishable", "build": 12}
+    },
+    "publish-refuse-shorter-withdrawal-list": {
+      "why": "A withdrawn module was dropped from the list.",
+      "check": "publication",
+      "client": {"withdrawn_modules": ["4444444444444444444444444444444444444444444444444444444444444444"]},
+      "expect": {"result": "refused", "code": "publish-withdrawal"}
     },
     "publish-refuse-wrong-product": {
       "why": "The product does not belong to this channel.",

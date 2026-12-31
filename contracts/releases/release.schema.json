@@ -55,26 +55,8 @@
       "additionalProperties": false,
       "required": ["entry"],
       "properties": {
-        "target": {"description": "Where to fetch the file. Leave out when the module is supported but unavailable.", "$ref": "#/$defs/target"},
-        "entry": {"$ref": "#/$defs/PLACEHOLDER_C1_module_entry"}
-      }
-    },
-    "PLACEHOLDER_C1_module_entry": {
-      "$comment": "PLACEHOLDER. C1 owns this object and will replace this definition. E1 reads only id, size, sha256 and host.",
-      "type": "object",
-      "required": ["id", "version", "size", "sha256", "host", "privileges"],
-      "properties": {
-        "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
-        "version": {"type": "string", "pattern": "^[0-9A-Za-z.+-]{1,64}$"},
-        "size": {"type": "integer", "minimum": 1, "maximum": 1073741824},
-        "sha256": {"$ref": "#/$defs/sha256"},
-        "host": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["min_build", "max_build"],
-          "properties": {"min_build": {"$ref": "#/$defs/build"}, "max_build": {"$ref": "#/$defs/build"}}
-        },
-        "privileges": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}}
+        "target": {"description": "Where to fetch the file. Leave out when it cannot be downloaded. The package may still include it.", "$ref": "#/$defs/target"},
+        "entry": {"$ref": "../modules/schema.json#/$defs/module_entry"}
       }
     }
   }

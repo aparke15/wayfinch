@@ -12,7 +12,7 @@ These files define what Wayfinch's update server, update client and Setup must a
 | [fixtures.py](fixtures.py) | Builds and signs every case with new keys |
 | [releases.py](releases.py) | The reference validator |
 
-The optional module entry inside a release is a **placeholder for C1**. Its definition is named `PLACEHOLDER_C1_module_entry`.
+Module entries follow the [module contract](../../docs/module-contract.md). The schema refers to its definition and the validator calls its checks, so both folders must stay together.
 
 ## Use the cases
 
@@ -32,7 +32,7 @@ The second command needs a new folder. It writes one subfolder for each case.
 | `trusted-root.json` | The root the client already trusts |
 | `repository/metadata/` | Signed metadata as the server would publish it |
 | `repository/targets/` | The release description, package and modules |
-| `previous.json` | The saved release, only in `restore` cases |
+| `previous.json` | The saved release in `restore` cases, or an earlier published one in `publication` cases |
 
 Point your implementation at a folder, use the time in `case.json` and compare its decision with `expect`. Match the refusal code as well as the refusal. `expect_state` lists saved values that matter for that case.
 

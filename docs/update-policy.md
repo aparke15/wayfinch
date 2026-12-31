@@ -30,7 +30,7 @@ A stolen targets key cannot ship a new package because it lacks a trusted packag
 | File | It says | Key | Longest life |
 | --- | --- | --- | --- |
 | `root` | Which keys to trust for each job, including package keys | Offline, 2 of 3 people or places | 365 days |
-| `targets` | Which release is on offer, its files, the rollout and the restore floor | Protected signing service, used with approval | 90 days |
+| `targets` | Which release is on offer, its files, the rollout, the restore floor and withdrawn modules | Protected signing service, used with approval | 90 days |
 | `snapshot` | Which targets file is current | Online | 14 days |
 | `timestamp` | Which snapshot is current, and any pause | Online, signed again every day | 7 days |
 
@@ -71,9 +71,11 @@ The signed bytes are the `signed` value as written in the file, with each `\n` e
 | `urgency` | `routine`, `security` or `critical`. Changes the reminders only. |
 | `publisher` | The expected signer. Required for the beta. **Its form is a placeholder until the owner chooses one.** |
 | `package` | The file, its size and hash, its manifest hash and the ID of its package key |
-| `modules` | Every supported module. **The entries are a placeholder for C1.** |
+| `modules` | Every supported module, up to 16 |
 
-For each module, E1 owns the wrapper with an optional download `target`. C1 owns the `entry` inside it. A module without a `target` is supported but cannot be downloaded now.
+Each module item has an `entry`, defined by the [module contract](module-contract.md#module-entry), and an optional download `target`, defined here. A module without a `target` can still be included in the package.
+
+The whole file must first be valid strict JSON. After that, a bad entry removes only its own module.
 
 The targets file lists descriptions by schema number. To introduce schema 2, publish both until older clients have moved.
 
@@ -99,7 +101,7 @@ Checking for an update never raises the recorded build. Only a finished installa
 3. Read the release description and check its identity.
 4. Decide whether it is newer, paused or waiting for its rollout group.
 5. Download the package and check its hash, signature and manifest.
-6. Plan each installed module separately.
+6. Plan each installed module separately. Save newly withdrawn modules even if no update is on offer.
 7. Hand the saved files to Setup. **Setup repeats these checks** and does not take the browser's word for them. If the timestamp expired while a download was waiting, fetch the metadata again. Without a connection, treat the download as a [chosen file](#update-from-a-file).
 
 Save a newer root even if a later step fails, so a revoked key stays revoked.
@@ -162,15 +164,27 @@ Then offer to repair the current version or install a newer one from a file. Kee
 
 ## Optional features
 
-**No module problem can refuse a browser update.** The reference validator handles modules only after it has accepted the browser.
+**No module problem can refuse a browser update.** The validator plans modules only after it has accepted the browser. The plan follows the [module contract](module-contract.md#changing-a-module), and its examples run through both validators.
 
 | Situation | Installed module |
 | --- | --- |
 | Its hash is unchanged and it supports the new build | Keep |
 | A matching file is available | Update |
 | It is missing, damaged, incompatible, listed twice or no longer supported | Pause |
+| Its entry has an unknown ID, the wrong privileges or another error | Pause |
+| The new build's file was withdrawn | Pause, even if the installed file is the same |
+
+A matching file can come from the signed package at `packages/<id>.dll` or from the entry's `target`. Use the included copy first. If one source is damaged, use the other.
 
 A paused feature keeps its data and its profile choices. When a compatible file arrives, the person must turn the feature back on. Other features and profiles are unaffected. The browser contains the hash of each module it can load, so a changed module needs a new browser build.
+
+### Withdraw a module
+
+Add the file's SHA-256 to `withdrawn_modules` in the targets file. Clients then refuse to install or start that file, and stop it if it is running. They save the hash permanently, so publication refuses a list that leaves out an earlier entry.
+
+**Withdrawal does not wait for a new browser build.** The release already on offer can keep listing the withdrawn file, because its description cannot change and clients pause the feature. A **new** build that lists a withdrawn file is refused at publication. A fixed module needs a new file, a new version and a new browser build.
+
+Going back to an earlier browser does not bring a withdrawn module back.
 
 ## Changing and revoking keys
 
@@ -179,7 +193,7 @@ Publish a new root signed by enough old **and** new root keys. Remove a key to r
 | Stolen | What the thief can do | Response |
 | --- | --- | --- |
 | Online key | Hide new releases, or lift a pause | New root with new snapshot and timestamp keys. Clients then reset their version counters. |
-| Targets key | Offer any package we already signed, change the rollout or raise the restore floor. Reaches people through the feed only with the online key too, or through a file they choose. | New root with new targets, snapshot and timestamp keys. Publish clean targets. |
+| Targets key | Offer any package we already signed, change the rollout, raise the restore floor or withdraw modules permanently. Reaches people through the feed only with the online key too, or through a file they choose. | New root with new targets, snapshot and timestamp keys. Publish clean targets. |
 | Package key | Nothing alone | New root without it. Sign a new build with a new key. |
 | Targets, online and package keys | Ship a malicious update | Pause, replace every key and publish a clean higher build. Tell people how to check their installation. |
 | One root key | Nothing alone | Replace it soon |
@@ -196,7 +210,9 @@ Upload the package and modules first, then the release description, targets and 
 
 Before replacing the timestamp, run the publication checks in [releases.py](../contracts/releases/releases.py). They refuse:
 
-- any release a client would refuse, or one with a missing or damaged module
+- any release a client would refuse, or one with any problem the module contract names
+- a reused or lowered module version, compared with earlier releases
+- a new build that lists a withdrawn module, or a list that drops an earlier withdrawal
 - one key used for two jobs. Snapshot and timestamp may share one.
 - any key from another channel
 - a public root with fewer than three keys or a threshold below two
@@ -241,7 +257,7 @@ This assignment changes none of these files.
 | [Payload.cs](../windows/setup/Payload.cs) | Check the package with a key from the channel root. Read TUF metadata, which needs booleans, the `\n` escape and more nesting than its parser allows. Recognize an installed version by its recorded manifest hash. Separate supported modules from supplied files. | C6, E4, E5 |
 | [Deployment.cs](../windows/setup/Deployment.cs) | Repeat the update checks before installing. Apply the restore and profile floors before going back. Keep the release description with each version. | C6, E4, E8 |
 | [DeploymentSafety.cs](../windows/setup/DeploymentSafety.cs) | Replace `RequireSources`, which stops an update when a module is missing, with the pause above. | C6 |
-| [DeploymentState.cs](../windows/setup/DeploymentState.cs) | Record the manifest hash, both floors and paused modules. Read existing records. | C6, E8 |
+| [DeploymentState.cs](../windows/setup/DeploymentState.cs) | Record the manifest hash, both floors and withdrawn modules. Pauses stay in each profile, as the module contract says. Read existing records. | C6, E8 |
 | [DeploymentModules.cs](../windows/setup/DeploymentModules.cs) | Accept a verified module that was downloaded separately. | C5, C6 |
 | [DeploymentSetup.cs](../windows/setup/DeploymentSetup.cs) | Check the publisher before replacing Setup. | E5 |
 | [Contracts.cs](../windows/setup/Contracts.cs) | Take the identity from the channel. Add the `Update` folder, which uninstall removes. | B2, E4 |
@@ -270,4 +286,4 @@ Two more changes prevent gaps. A new Setup should refuse a package older than it
 | **Going back below the profile floor** | Refuse and keep the profile | An older browser could damage it. A separate, empty profile could be offered later. |
 | **Who can pause** | The owner and a second named person, through an approved job that uses the online key | Pausing is safe to do early. Until then, the emergency contact can only stop downloads. |
 
-The owner also needs to choose the publisher from E2's options. C1 needs to replace the module placeholder.
+The owner also needs to choose the publisher from E2's options.

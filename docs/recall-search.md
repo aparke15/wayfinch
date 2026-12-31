@@ -44,6 +44,7 @@ The first run agreed on which kinds miss. It was slower, at 114 ms p50 and 576 m
 
 ## Method
 
+- **Versions.** *Before* is the search code at `7e9d09d`. *Now* is `ace66e1`. After merging the Recall storage changes (`6955634`), a shorter check gave 118 ms p50 and 573 ms p95 cold, with 46 of 160 searches over 200 ms. Repeats with a new connection gave 17 ms and 82 ms, with none over.
 - **PC.** Intel Core i7-7700K (4 cores, 8 threads, 4.2 GHz), 32 GB of DDR4-2133, Windows 10 Pro 22H2. The index was on a 240 GB SATA SSD (SanDisk SSDA240G), with 24 GB free. The benchmark read it at about 270 MiB/s without the cache.
 - **Pages.** A fixed seed produces every page, so the corpus is not in the repository. Pages use common English and 400,000 invented words with a natural frequency curve, 3,000 `.example` sites, 400 topics and two years of dates. Page length varies around a median of 3.3 KB. One visit in eight returns to an earlier page.
 - **Index.** Recording 50,000 pages one at a time would take over an hour here. The benchmark loads the first 49,000 in large transactions and passes the newest 1,000 through the real recorder. At 2,000 pages, an index loaded this way was 35 MiB, against 34 MiB for one made entirely by the recorder.
@@ -71,14 +72,14 @@ Add `--mode cold`, `--rounds 5` or `--only site` to narrow a run. Delete the fol
 
 ## Why some first searches miss
 
-Search spends about 100 ms of CPU time on these. The rest is waiting for thousands of separate 4 KB reads.
+Search spends roughly 65 to 140 ms of CPU time on these. The rest is waiting for thousands of separate 4 KB reads.
 
 - **Middle of a word, misspellings and no match.** No index can find letters inside a word, so search reads the whole word list. Its pages are scattered through the file.
 - **Several very common words.** The full-text index stores every position of every word. Search reads long lists for words such as *the*.
 
 | Option | Effect | Cost |
 | --- | --- | --- |
-| Warm the index when the Recall page opens | Moves the wait ahead of the first search. A search for an unlikely word reads the word list. | Small host change. Reads tens of megabytes even if nobody searches. |
+| Warm the index when the Recall page opens | Moves the wait ahead of the first search. A search for an unlikely word reads the word list. | Small host change. Reads the whole word list even if nobody searches. |
 | Add a three-letter index of the word list | Removes the full read for partial words | New file format and a migration |
 | Use larger database pages | Fewer reads for both cases | New file format and a full rewrite |
 | Accept a slower first search | None | Restate the target as repeat searches |

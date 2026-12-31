@@ -39,7 +39,7 @@ I would give the first available engineering slots to these six jobs. Each can p
 | **B1 · Windows identity** | One agreed set of names, profile locations, Windows IDs and coexistence rules for preview and beta. |
 | **C1 · Module contract** | Example releases where both features are known, zero, one or two are supplied, and an incompatible package is rejected. |
 | **E1 · Update contract** | A versioned release description shared by Setup, the downloader and module packaging, with examples of accepted and refused updates. |
-| **F1 · Clean Windows lab** | A resettable Windows 11 x64 test environment with a standard account, separate from the working development install. |
+| **F1 · [Clean Windows lab](windows-lab.md)** | A resettable Windows 11 x64 test environment with a standard account, separate from the working development install. |
 
 With more capacity, start the other **Now** rows immediately. In particular, give blocking and Recall different owners. In parallel with engineering, start the service, region, signing and independent review decisions (A4, B3, E2, F2). Arrange physical test hardware through F1. Those inputs can take longer to obtain than the code takes to write.
 

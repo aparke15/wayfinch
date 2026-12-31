@@ -51,4 +51,5 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub struct Store {
     db: Connection,
     stem_ready: bool,
+    long_filter: bool,
 }

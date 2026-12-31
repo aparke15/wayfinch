@@ -22,7 +22,7 @@ The host supplies a trusted profile directory. `Appearance::load` returns Saffro
 
 The encrypted v2 schema keeps visits, trails, closed-tab metadata, a word list and an FTS5 index. The text cap is 200 KiB per page and 300 MiB across the profile by default. Oldest-first trimming retains visit metadata. The total file also contains the index and SQLite overhead. Closed tabs retain the URL, title and scroll position. Replaying a complete navigation stack, date-range deletion, export and older-schema migration remain open.
 
-Search supports `site:example.org`, `after:2026-01-01`, `before:2026-12-31` and `long:`. Dates are inclusive UTC days. The final term can match a prefix. A miss can fall back to an infix. Ranking combines full-text relevance, recency and foreground time over at most 500 candidates. The snippet query uses one bounded index cursor for multiple unfiltered hits. Filtered results and single hits use direct lookups. A synthetic 520-page regression covers both paths. Search results and snippets are untrusted plain text. U+0001 and U+0002 delimit matches. Never evaluate text as markup.
+[Current search behavior and timings](recall-search.md). Search supports `site:example.org`, `after:2026-01-01` and `before:2026-12-31`. The `long:` filter is off unless the host enables it. Dates are inclusive UTC days. The final term can match a prefix. A miss can fall back to an infix. Ranking combines full-text relevance, recency and foreground time over the 500 matches added most recently, plus matches among the 100 pages seen most recently. Search results and snippets are untrusted plain text. U+0001 and U+0002 delimit matches. Never evaluate text as markup.
 
 ### Checks and reports
 
@@ -42,7 +42,7 @@ The [Windows host](windows.md) keeps search and recording separate. Turning on R
 - **Deleting.** The feature page can forget one result or clear the history. Both require a confirmation and stopped recording. See [what stays on the PC](recall-controls.md#what-stays-on-this-pc).
 - **Failures.** A failed index update stops recording and shows an error. No path replaces an unreadable key, list file or index. See [storage and recovery](recall-storage.md).
 
-Windows reports have no parent visit, and the host does not archive closed tabs. The stored foreground time ends when the page is read. Recency still affects ranking, but `long:` needs at least 60 seconds of recorded time and will miss pages that stayed open longer. The host uses the default text budget and has no control for changing it.
+Windows reports have no parent visit, and the host does not archive closed tabs. The stored foreground time ends when the page is read. Recency still affects ranking. The [`long:` filter stays off](recall-search.md#time-on-the-page) because it needs whole visits, so `long:` is an ordinary search word. The host uses the default text budget and has no control for changing it.
 
 ## Network filtering
 

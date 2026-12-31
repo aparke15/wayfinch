@@ -322,6 +322,8 @@ fn revisiting_updates_the_same_index_without_double_counting() {
     };
     assert_eq!(rec.capture(p, second).unwrap(), Indexed);
     assert_eq!(count(&mut rec, "bake"), 0);
+    assert_eq!(count(&mut rec, "fermented long:"), 0);
+    rec.reader().enable_long_filter();
     assert_eq!(count(&mut rec, "fermented long:"), 1);
     let third = Capture {
         text: "Use a warm kitchen",

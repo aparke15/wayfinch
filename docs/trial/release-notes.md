@@ -39,7 +39,7 @@ This build is for invited testers. Read the [privacy disclosure](privacy.md) bef
 - **Brave's broken-site form goes to Brave,** not to this trial, and includes the site's address (S19). Use the [private route](reporting.md#send-a-private-report) instead. **PENDING A4 sign-off.**
 - Request blocking doesn't check top-level pages, WebSockets or private windows. If its engine reports an error, the request goes through.
 - Recall can't recognize every sensitive page or sign-in form. It reads a page once per session and misses text that appears later.
-- Recall's `long:` search filter misses many pages you spent a long time on.
+- Recall's `long:` search filter is off, because Recall stops counting time once it reads a page. Typing `long:` searches for that word.
 - Windows Hello and physical security keys haven't been tested.
 - There is no regional search choice screen.
 - `[ADD OPEN S2 AND S3 ISSUES FOR THIS BUILD]`

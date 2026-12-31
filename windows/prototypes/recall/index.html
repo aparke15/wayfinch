@@ -1,0 +1,180 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en" data-palette="Saffron" data-mode="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Recall controls prototype</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../palettes.css">
+  <link rel="stylesheet" href="../../ui/modules.css">
+  <link rel="stylesheet" href="recall.css">
+  <script src="host.js" defer></script>
+  <script src="recall.js" defer></script>
+  <script src="harness.js" defer></script>
+</head>
+<body>
+  <aside id="harness" aria-label="Prototype controls">
+    <strong>Prototype. All pages are made up and nothing is saved.</strong>
+    <label>Start from <select id="scene">
+      <option value="absent">Not installed</option>
+      <option value="off">Off, with saved data</option>
+      <option value="on">On, with saved pages</option>
+      <option value="recording">Recording</option>
+      <option value="unreadable">Unreadable site lists</option>
+    </select></label>
+    <label>Palette <select id="palette"></select></label>
+    <label>Mode <select id="mode"><option>system</option><option>light</option><option>dark</option></select></label>
+    <button id="visit" class="secondary" type="button">Visit a page</button>
+    <button id="menu-stop" class="secondary" type="button">Stop from app menu</button>
+    <button id="restart" class="secondary" type="button">Restart browser</button>
+    <button id="fail" class="secondary" type="button" aria-pressed="false">Fail writes</button>
+  </aside>
+  <main>
+    <div class="title"><h1>Features</h1></div>
+    <section id="recall" aria-labelledby="recall-name">
+      <div class="row">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="14" cy="14" r="10"/><path d="m21 21 7 7M9.5 12h9M9.5 16h6"/>
+        </svg>
+        <div class="copy">
+          <h2 id="recall-name">Recall</h2>
+          <p>Search pages saved on this device while you were recording. Turning on Recall never starts recording. You approve each session separately.</p>
+          <p id="status" class="status"></p>
+          <details class="facts">
+            <summary>What stays on this PC</summary>
+            <ul id="stays">
+              <li><strong>Stop recording</strong>
+                <span>Everything saved so far stays and you can still search it.</span></li>
+              <li><strong>Turn off</strong>
+                <span>Recording and search stop. Saved pages, their key and your site lists stay.</span></li>
+              <li><strong>Remove</strong>
+                <span>The same data stays in this profile, unless you choose to delete it too. The shared Recall package stays for other profiles.</span></li>
+              <li><strong>Uninstall Wayfinch</strong>
+                <span>The browser and its packages go. Your profile folder stays, including all Recall data. Delete Recall data first if you don’t want to keep it.</span></li>
+              <li><strong>Clear history</strong>
+                <span>Every saved page goes. The empty encrypted file, its key and your site lists stay.</span></li>
+              <li><strong>Clear browsing data</strong>
+                <span>This doesn’t touch Recall. Saved pages stay.</span></li>
+              <li><strong>Delete Recall data</strong>
+                <span>The encrypted file, its key and your site lists all go from this profile. Copies in backups aren’t affected.</span></li>
+            </ul>
+          </details>
+        </div>
+        <div class="actions">
+          <button id="install" type="button">Install</button>
+          <button id="enable" type="button">Turn on</button>
+          <button id="disable" class="secondary" type="button">Turn off</button>
+          <button id="remove" class="remove" type="button" aria-haspopup="dialog">Remove</button>
+        </div>
+      </div>
+
+      <div id="live" class="details" role="group" aria-labelledby="live-name" hidden>
+        <p><strong id="live-name">Recording pages</strong> <span id="live-count"></span></p>
+        <button id="stop" type="button">Stop recording</button>
+      </div>
+      <p id="notice" class="details" role="status" tabindex="-1"></p>
+      <p id="problem" class="details error" role="alert" tabindex="-1" hidden></p>
+
+      <div id="search" class="details" hidden>
+        <form autocomplete="off">
+          <input id="query" type="search" aria-label="Search Recall" placeholder="Words you remember"
+                 maxlength="2048" required spellcheck="false">
+          <button type="submit">Search</button>
+          <button id="recent" class="secondary" type="button">Recent pages</button>
+        </form>
+        <p id="search-status" role="status"></p>
+        <ol id="results" aria-label="Saved pages"></ol>
+      </div>
+
+      <div id="capture" class="details" role="group" aria-labelledby="capture-name" hidden>
+        <h3 id="capture-name">Page recording</h3>
+        <p id="capture-status">Off. Review what gets saved before you start a session.</p>
+        <button id="review" type="button">Review recording</button>
+        <form id="consent" autocomplete="off" aria-labelledby="consent-name" novalidate hidden>
+          <h4 id="consent-name" tabindex="-1">Before you start recording</h4>
+          <div class="recording-summary">
+            <h5>Saved</h5>
+            <p>After 5 seconds in the foreground, Recall saves the address, title, readable text, visit time, time on the page and scroll position.</p>
+            <h5>Skipped</h5>
+            <p>Private windows, forms, sites on these lists and pages with detected sign-in fields. If a sign-in field appears, Recall removes earlier copies of the page.</p>
+            <h5>Kept</h5>
+            <p id="kept"></p>
+          </div>
+          <p>The lists can’t identify every sensitive site. Add any others you want to keep out.</p>
+          <div>
+            <label for="sensitive">Sensitive sites</label>
+            <textarea id="sensitive" rows="5" spellcheck="false" autocapitalize="off"
+                      aria-describedby="sensitive-error lists-hint"></textarea>
+            <p id="sensitive-error" class="invalid"></p>
+          </div>
+          <div>
+            <label for="excluded">Your exclusions</label>
+            <textarea id="excluded" rows="4" spellcheck="false" autocapitalize="off"
+                      placeholder="example.com/private" aria-describedby="excluded-error lists-hint"></textarea>
+            <p id="excluded-error" class="invalid"></p>
+          </div>
+          <p id="lists-hint">One host, path or pattern per line, such as <code>*.example.com</code>. A host includes its subdomains. Lines starting with # are notes. Up to 128 KiB per list.</p>
+          <p id="impact" role="status"></p>
+          <p>Approval covers this session only. It ends when you stop, turn off Recall or close this profile’s last regular window.</p>
+          <div>
+            <label class="check" for="agree">
+              <input id="agree" type="checkbox" aria-describedby="impact agree-error">
+              <span>I’ve reviewed both lists and agree to record page text in this profile.</span>
+            </label>
+            <p id="agree-error" class="invalid" role="alert"></p>
+          </div>
+          <div class="buttons">
+            <button id="start" type="submit">Start recording</button>
+            <button id="cancel" class="secondary" type="button">Cancel</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="saved" class="details" role="group" aria-labelledby="saved-name" hidden>
+        <h3 id="saved-name">Saved data</h3>
+        <p id="saved-status"></p>
+        <form id="retention">
+          <label for="keep">Keep pages</label>
+          <select id="keep" aria-describedby="keep-hint">
+            <option value="0">Until I delete them</option>
+            <option value="90">For 90 days</option>
+            <option value="30">For 30 days</option>
+            <option value="7">For 7 days</option>
+          </select>
+          <button id="keep-save" class="secondary" type="submit">Change</button>
+        </form>
+        <p id="keep-hint">Counted from the last time a page was saved. Old pages are deleted only while Recall is on. Past 300 MiB of saved text, Recall also drops the oldest text but keeps those pages’ addresses, titles and visit times.</p>
+        <p id="stop-first" hidden>Stop recording to forget pages, clear history or change how long pages are kept.</p>
+        <div class="buttons">
+          <button id="clear" class="secondary" type="button" aria-haspopup="dialog">Clear history…</button>
+          <button id="erase" class="secondary" type="button" aria-haspopup="dialog">Delete Recall data…</button>
+        </div>
+      </div>
+
+      <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
+        <form method="dialog">
+          <h3 id="confirm-title"></h3>
+          <p id="confirm-address" dir="ltr"></p>
+          <fieldset id="scope">
+            <legend>What to forget</legend>
+            <label class="check"><input type="radio" name="scope" value="page" checked>
+              <span>This page, with any copies that differ only after #</span></label>
+            <label class="check"><input type="radio" name="scope" value="site">
+              <span id="scope-site"></span></label>
+          </fieldset>
+          <p id="confirm-detail"></p>
+          <label id="also" class="check"><input id="also-erase" type="checkbox">
+            <span>Also delete this profile’s saved pages, key and site lists</span></label>
+          <p id="confirm-traces"></p>
+          <div class="buttons">
+            <button id="confirm-cancel" class="secondary" type="button">Cancel</button>
+            <button id="confirm-yes" type="button"></button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+  </main>
+</body>
+</html>

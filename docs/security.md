@@ -1,6 +1,6 @@
 # Browser security checks
 
-The shared Rust library makes decisions on facts supplied by the browser process. The [Windows development host](windows.md) connects a limited set of features to Brave. Credential storage, a script runtime and privileged script transport remain unimplemented. Use synthetic data and arrange an independent review before handling real secrets.
+The shared Rust library makes decisions on facts supplied by the browser process. The [Windows development host](windows.md) connects a limited set of features to Brave. Credential storage, a script runtime and privileged script transport remain unimplemented. Use synthetic data and arrange an [independent review](independent-review.md) before handling real secrets.
 
 ## Windows runtime
 

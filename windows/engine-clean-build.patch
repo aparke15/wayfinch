@@ -1,0 +1,46 @@
+diff --git a/windows/browser/toolbar_theme.cc b/windows/browser/toolbar_theme.cc
+index b55d255..fd1c86b 100644
+--- a/windows/browser/toolbar_theme.cc
++++ b/windows/browser/toolbar_theme.cc
+@@ -78,7 +78,7 @@ constexpr SkAlpha kPressedAlpha = 0x29;
+ 
+ size_t PaletteIndex(std::string_view name) {
+   for (size_t i = 0; i < std::size(kToolbarPalettes); ++i) {
+-    if (name == kToolbarPalettes[i].name) {
++    if (name == UNSAFE_BUFFERS(kToolbarPalettes[i]).name) {
+       return i;
+     }
+   }
+@@ -93,7 +93,7 @@ class ThemeCache : public base::SupportsUserData::Data {
+ 
+   void Update(WindowChoice next) {
+     if (choice.palette != next.palette || marks->data[0].isNull()) {
+-      const auto& palette = kToolbarPalettes[next.palette];
++      const auto& palette = UNSAFE_BUFFERS(kToolbarPalettes[next.palette]);
+       marks->data[0] =
+           ToolbarMark(gfx::kFaviconSize, palette.name, false, false);
+       marks->data[1] =
+@@ -367,7 +367,7 @@ class PaletteMixer final : public Key::InitializerSupplier {
+     if (HasSystemColors(key)) {
+       return;
+     }
+-    const auto& palette = kToolbarPalettes[palette_];
++    const auto& palette = UNSAFE_BUFFERS(kToolbarPalettes[palette_]);
+     const auto& c = key.color_mode == Key::ColorMode::kDark
+                         ? palette.window_dark
+                         : palette.window_light;
+@@ -445,12 +445,12 @@ void PaintActiveTab(const views::Widget* widget,
+ }
+ 
+ std::string_view WindowPalette(const ::Profile& profile) {
+-  return kToolbarPalettes[LastChoice(profile).palette].name;
++  return UNSAFE_BUFFERS(kToolbarPalettes[LastChoice(profile).palette]).name;
+ }
+ 
+ ui::ImageModel LocationMark(const views::Widget& widget, int size) {
+   const auto* state = widget.GetProperty(kWindowState);
+-  const auto& palette = kToolbarPalettes[state ? state->choice.palette : 0];
++  const auto& palette = UNSAFE_BUFFERS(kToolbarPalettes[state ? state->choice.palette : 0]);
+   const bool dark = color_utils::IsDark(
+       widget.GetColorProvider()->GetColor(kColorLocationBarBackground));
+   return ui::ImageModel::FromImageSkia(

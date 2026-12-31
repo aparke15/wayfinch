@@ -117,6 +117,8 @@ The [network test](../windows/test-network.mjs) blocks DNS, rejects connections 
 
 ## Build from source
 
+To rebuild the shipped preview with exact revisions and tools, follow the [build recipe](build-recipe.md).
+
 Use Python 3.11 or later, stable Rust with the x64 MSVC target, the Windows SDK, C++ build tools and a prepared Brave checkout. The hooks target Brave Core 1.104.24 on Chromium 160.0.8195.60. Use a dedicated checkout and its normal x64 development component build environment. The preparation script checks insertion points before writing.
 
 Those are source versions. By default, Brave’s tooling sets the patch number to 0 in local non-release builds, so About reports Brave Core 1.104.0 and Chromium 160.0.8195.60. The file properties of `brave.exe` show 160.1.104.0, which joins the Chromium major version to that Brave version. It is not a Chromium release number.

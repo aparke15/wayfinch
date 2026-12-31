@@ -1,0 +1,100 @@
+{
+  "description": "Recall was made for builds up to 12 and this is build 13. Refuse it and keep request blocking.",
+  "release": {
+    "build": 13,
+    "modules": [
+      {
+        "target": "releases/13/blocking.dll",
+        "entry": {
+          "id": "blocking",
+          "version": "1.0.0",
+          "size": 63,
+          "sha256": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c",
+          "host": {
+            "min_build": 12,
+            "max_build": 13
+          },
+          "privileges": [
+            "network-filter"
+          ]
+        }
+      },
+      {
+        "target": "releases/12/recall.dll",
+        "entry": {
+          "id": "recall",
+          "version": "1.0.0",
+          "size": 61,
+          "sha256": "e39eebaab6a31104079686f3b65fbcdc17e1f128d02e54da7723a67251180b46",
+          "host": {
+            "min_build": 11,
+            "max_build": 12
+          },
+          "privileges": [
+            "page-read",
+            "profile-storage"
+          ]
+        }
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/blocking.dll",
+      "size": 63,
+      "sha256": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c"
+    },
+    {
+      "path": "packages/recall.dll",
+      "size": 61,
+      "sha256": "e39eebaab6a31104079686f3b65fbcdc17e1f128d02e54da7723a67251180b46"
+    }
+  ],
+  "shared": [
+    {
+      "path": "browser/wayfinch-modules/blocking.dll",
+      "size": 63,
+      "sha256": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c"
+    }
+  ],
+  "withdrawn": [],
+  "profile": {
+    "version": 1,
+    "installed": [
+      {
+        "id": "blocking",
+        "enabled": true
+      },
+      {
+        "id": "recall",
+        "enabled": true
+      }
+    ]
+  },
+  "pauses": null,
+  "expect": {
+    "refused": [
+      {
+        "scope": "module",
+        "code": "module-host",
+        "id": "recall"
+      }
+    ],
+    "modules": {
+      "blocking": {
+        "profile": "on",
+        "pause": null,
+        "file": "ready",
+        "supply": "included",
+        "start": true
+      },
+      "recall": {
+        "profile": "off",
+        "pause": "incompatible",
+        "file": "none",
+        "supply": "none",
+        "start": false
+      }
+    }
+  }
+}

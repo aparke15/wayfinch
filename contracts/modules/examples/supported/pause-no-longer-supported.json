@@ -1,0 +1,66 @@
+{
+  "description": "This build dropped Recall. Save a pause and keep its data. Request blocking still starts.",
+  "release": {
+    "build": 13,
+    "modules": [
+      {
+        "target": "releases/13/blocking.dll",
+        "entry": {
+          "id": "blocking",
+          "version": "1.0.0",
+          "size": 63,
+          "sha256": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c",
+          "host": {
+            "min_build": 12,
+            "max_build": 13
+          },
+          "privileges": [
+            "network-filter"
+          ]
+        }
+      }
+    ]
+  },
+  "files": [],
+  "shared": [
+    {
+      "path": "browser/wayfinch-modules/blocking.dll",
+      "size": 63,
+      "sha256": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c"
+    }
+  ],
+  "withdrawn": [],
+  "profile": {
+    "version": 1,
+    "installed": [
+      {
+        "id": "blocking",
+        "enabled": true
+      },
+      {
+        "id": "recall",
+        "enabled": true
+      }
+    ]
+  },
+  "pauses": null,
+  "expect": {
+    "refused": [],
+    "modules": {
+      "blocking": {
+        "profile": "on",
+        "pause": null,
+        "file": "ready",
+        "supply": "download",
+        "start": true
+      },
+      "recall": {
+        "profile": "off",
+        "pause": "incompatible",
+        "file": "none",
+        "supply": "none",
+        "start": false
+      }
+    }
+  }
+}

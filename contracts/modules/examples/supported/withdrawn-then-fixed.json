@@ -1,0 +1,72 @@
+{
+  "description": "A new build has a fixed version. The pause remains, and Resume becomes possible.",
+  "release": {
+    "build": 13,
+    "modules": [
+      {
+        "target": "releases/13/blocking.dll",
+        "entry": {
+          "id": "blocking",
+          "version": "1.1.0",
+          "size": 63,
+          "sha256": "3423b3eb40f8a513fd5c0f94c59f8a30afdbc89db24fdface4ee57fc1b0fd217",
+          "host": {
+            "min_build": 13,
+            "max_build": 13
+          },
+          "privileges": [
+            "network-filter"
+          ]
+        }
+      }
+    ]
+  },
+  "files": [],
+  "shared": [
+    {
+      "path": "browser/wayfinch-modules/blocking.dll",
+      "size": 63,
+      "sha256": "3423b3eb40f8a513fd5c0f94c59f8a30afdbc89db24fdface4ee57fc1b0fd217"
+    }
+  ],
+  "withdrawn": [
+    "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c"
+  ],
+  "profile": {
+    "version": 1,
+    "installed": [
+      {
+        "id": "blocking",
+        "enabled": false
+      }
+    ]
+  },
+  "pauses": {
+    "version": 1,
+    "paused": [
+      {
+        "id": "blocking",
+        "reason": "withdrawn"
+      }
+    ]
+  },
+  "expect": {
+    "refused": [],
+    "modules": {
+      "blocking": {
+        "profile": "off",
+        "pause": "incompatible",
+        "file": "ready",
+        "supply": "download",
+        "start": false
+      },
+      "recall": {
+        "profile": "absent",
+        "pause": null,
+        "file": "none",
+        "supply": "none",
+        "start": false
+      }
+    }
+  }
+}

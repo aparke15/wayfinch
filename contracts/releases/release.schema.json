@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wayfinch release description, schema 1",
+  "description": "Immutable facts about one browser build. Unknown fields are refused. Rollout, pause and the restore floor can change after publication, so they live in the signed metadata.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "product", "channel", "platform", "build", "version", "profile_floor", "urgency", "package", "modules"],
+  "properties": {
+    "schema": {"const": 1},
+    "product": {"type": "string", "pattern": "^Wayfinch\\.[A-Z][A-Za-z]{0,31}$"},
+    "channel": {"type": "string", "pattern": "^[a-z]{1,32}$"},
+    "platform": {"const": "windows-x64"},
+    "build": {"description": "The only value that orders releases.", "$ref": "#/$defs/build"},
+    "version": {
+      "description": "For people. Four numbers from 0 to 65535. Never compared.",
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,4})(?:\\.(?:0|[1-9][0-9]{0,4})){3}$"
+    },
+    "profile_floor": {
+      "description": "The oldest build that may open a profile this release has used. It never decreases between releases.",
+      "$ref": "#/$defs/build"
+    },
+    "urgency": {"enum": ["routine", "security", "critical"]},
+    "publisher": {
+      "description": "Expected publisher certificate identity. Required on public channels. The exact form is a placeholder until the owner chooses a publisher.",
+      "type": "string", "pattern": "^[ -~]{1,256}$"
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "size", "sha256", "manifest_sha256", "signed_by"],
+      "properties": {
+        "target": {"$ref": "#/$defs/target"},
+        "size": {"type": "integer", "minimum": 1, "maximum": 4294967296},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "manifest_sha256": {"description": "SHA-256 of manifest.json inside the package.", "$ref": "#/$defs/sha256"},
+        "signed_by": {"description": "ID of a package key listed in the channel root.", "$ref": "#/$defs/sha256"}
+      }
+    },
+    "modules": {
+      "description": "Every optional module this build supports, including any that cannot be supplied now.",
+      "type": "array", "maxItems": 16,
+      "items": {"$ref": "#/$defs/module"}
+    }
+  },
+  "$defs": {
+    "build": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "target": {
+      "type": "string", "maxLength": 200,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry"],
+      "properties": {
+        "target": {"description": "Where to fetch the file. Leave out when it cannot be downloaded. The package may still include it.", "$ref": "#/$defs/target"},
+        "entry": {"$ref": "../modules/schema.json#/$defs/module_entry"}
+      }
+    }
+  }
+}

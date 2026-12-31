@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "$comment": "Proposed values for the owner to sign off. Development and beta products match windows/identity_channels.json. That file has no staging identity yet.",
+  "channels": {
+    "development": {"product": "Wayfinch.Development", "public": false},
+    "staging": {"product": "Wayfinch.Staging", "public": false},
+    "beta": {"product": "Wayfinch.Beta", "public": true}
+  },
+  "maximum_days": {"root": 365, "targets": 90, "snapshot": 14, "timestamp": 7},
+  "public_minimum": {"root_keys": 3, "root_threshold": 2}
+}

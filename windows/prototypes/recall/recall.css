@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Additions to ../../ui/modules.css for the prototype. */
+/* Recall's additions to ../../ui/modules.css and ../features/features.css. */
 #harness {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 28px;
   font-size: .8rem; background: var(--soft); border-bottom: 1px dashed var(--field);
@@ -24,8 +24,6 @@ select {
   content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
   border-radius: 50%; background: light-dark(#b3261e, #ff8a80);
 }
-#notice { color: var(--ink); font-weight: 600; font-size: .9rem; }
-#notice:empty { display: none; }
 #search form { flex-wrap: wrap; }
 #query { flex: 1 1 220px; }
 #capture, #saved { padding-top: 22px; border-top: 1px solid var(--edge); }
@@ -39,7 +37,7 @@ select {
 }
 fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
 legend { padding: 0 0 8px; font-weight: 600; font-size: .9rem; }
-fieldset .check, #also { font-weight: 400; overflow-wrap: anywhere; }
+fieldset .check { font-weight: 400; overflow-wrap: anywhere; }
 @media (max-width: 590px) {
   #harness { padding-inline: 20px; }
 }

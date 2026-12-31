@@ -9,7 +9,11 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../../palettes.css">
   <link rel="stylesheet" href="../../ui/modules.css">
+  <link rel="stylesheet" href="../features/features.css">
   <link rel="stylesheet" href="recall.css">
+  <script src="../features/states.js" defer></script>
+  <script src="../features/fixtures.js" defer></script>
+  <script src="../features/host.js" defer></script>
   <script src="host.js" defer></script>
   <script src="recall.js" defer></script>
   <script src="harness.js" defer></script>
@@ -18,11 +22,15 @@
   <aside id="harness" aria-label="Prototype controls">
     <strong>Prototype. All pages are made up and nothing is saved.</strong>
     <label>Start from <select id="scene">
-      <option value="absent">Not installed</option>
+      <option value="absent">Not in this profile</option>
+      <option value="removed">Removed, with saved data</option>
       <option value="off">Off, with saved data</option>
       <option value="on">On, with saved pages</option>
       <option value="recording">Recording</option>
-      <option value="unreadable">Unreadable site lists</option>
+      <option value="lists">Unreadable site lists</option>
+      <option value="paused">Paused after an update</option>
+      <option value="failed">Couldn’t start</option>
+      <option value="settings">Unreadable feature settings</option>
     </select></label>
     <label>Palette <select id="palette"></select></label>
     <label>Mode <select id="mode"><option>system</option><option>light</option><option>dark</option></select></label>
@@ -39,9 +47,12 @@
           <circle cx="14" cy="14" r="10"/><path d="m21 21 7 7M9.5 12h9M9.5 16h6"/>
         </svg>
         <div class="copy">
-          <h2 id="recall-name">Recall</h2>
+          <h2 id="recall-name" tabindex="-1">Recall</h2>
           <p>Search pages saved on this device while you were recording. Turning on Recall never starts recording. You approve each session separately.</p>
-          <p id="status" class="status"></p>
+          <p id="status" class="status" role="status"></p>
+          <p id="detail" class="detail"></p>
+          <p id="notice" class="notice" role="status" tabindex="-1"></p>
+          <p id="problem" class="notice error" role="alert" tabindex="-1"></p>
           <details class="facts">
             <summary>What stays on this PC</summary>
             <ul id="stays">
@@ -49,33 +60,26 @@
                 <span>Everything saved so far stays and you can still search it.</span></li>
               <li><strong>Turn off</strong>
                 <span>Recording and search stop. Saved pages, their key and your site lists stay.</span></li>
-              <li><strong>Remove</strong>
-                <span>The same data stays in this profile, unless you choose to delete it too. The shared Recall package stays for other profiles.</span></li>
+              <li><strong>Remove from profile</strong>
+                <span>Recording and search stop. The same data stays in this profile. The shared Recall file stays for other profiles.</span></li>
               <li><strong>Uninstall Wayfinch</strong>
-                <span>The browser and its packages go. Your profile folder stays, including all Recall data. Delete Recall data first if you don’t want to keep it.</span></li>
-              <li><strong>Clear history</strong>
+                <span>The browser and its feature files go. Your profile folder stays, including all Recall data. Delete Recall data first if you don’t want to keep it.</span></li>
+              <li><strong>Clear Recall history</strong>
                 <span>Every saved page goes. The empty encrypted file, its key and your site lists stay.</span></li>
               <li><strong>Clear browsing data</strong>
                 <span>This doesn’t touch Recall. Saved pages stay.</span></li>
               <li><strong>Delete Recall data</strong>
-                <span>The encrypted file, its key and your site lists all go from this profile. Copies in backups aren’t affected.</span></li>
+                <span>Available whenever Recall isn’t running, even after you remove it. The encrypted file, its key and your site lists all go from this profile. Copies in backups aren’t affected.</span></li>
             </ul>
           </details>
         </div>
-        <div class="actions">
-          <button id="install" type="button">Install</button>
-          <button id="enable" type="button">Turn on</button>
-          <button id="disable" class="secondary" type="button">Turn off</button>
-          <button id="remove" class="remove" type="button" aria-haspopup="dialog">Remove</button>
-        </div>
+        <div id="actions" class="actions"></div>
       </div>
 
       <div id="live" class="details" role="group" aria-labelledby="live-name" hidden>
         <p><strong id="live-name">Recording pages</strong> <span id="live-count"></span></p>
         <button id="stop" type="button">Stop recording</button>
       </div>
-      <p id="notice" class="details" role="status" tabindex="-1"></p>
-      <p id="problem" class="details error" role="alert" tabindex="-1" hidden></p>
 
       <div id="search" class="details" hidden>
         <form autocomplete="off">
@@ -133,8 +137,8 @@
       </div>
 
       <div id="saved" class="details" role="group" aria-labelledby="saved-name" hidden>
-        <h3 id="saved-name">Saved data</h3>
-        <p id="saved-status"></p>
+        <h3 id="saved-name">Saved pages</h3>
+        <p>Encrypted in this profile. To delete the encrypted file, its key and your site lists as well, turn Recall off and choose Delete Recall data.</p>
         <form id="retention">
           <label for="keep">Keep pages</label>
           <select id="keep" aria-describedby="keep-hint">
@@ -146,12 +150,14 @@
           <button id="keep-save" class="secondary" type="submit">Change</button>
         </form>
         <p id="keep-hint">Counted from the last time a page was saved. Old pages are deleted only while Recall is on. Past 300 MiB of saved text, Recall also drops the oldest text but keeps those pages’ addresses, titles and visit times.</p>
-        <p id="stop-first" hidden>Stop recording to forget pages, clear history or change how long pages are kept.</p>
-        <div class="buttons">
-          <button id="clear" class="secondary" type="button" aria-haspopup="dialog">Clear history…</button>
-          <button id="erase" class="secondary" type="button" aria-haspopup="dialog">Delete Recall data…</button>
-        </div>
+        <p id="stop-first" hidden>Stop recording to forget pages, clear Recall history or change how long pages are kept.</p>
+        <button id="clear" class="secondary" type="button" aria-haspopup="dialog">Clear Recall history…</button>
       </div>
+
+      <details class="details facts storage">
+        <summary id="storage-summary">Remove Recall or delete its data</summary>
+        <ul id="storage"></ul>
+      </details>
 
       <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
         <form method="dialog">
@@ -165,8 +171,6 @@
               <span id="scope-site"></span></label>
           </fieldset>
           <p id="confirm-detail"></p>
-          <label id="also" class="check"><input id="also-erase" type="checkbox">
-            <span>Also delete this profile’s saved pages, key and site lists</span></label>
           <p id="confirm-traces"></p>
           <div class="buttons">
             <button id="confirm-cancel" class="secondary" type="button">Cancel</button>

@@ -7,7 +7,7 @@
   const control = id => document.getElementById(id);
   const root = document.documentElement;
   const options = new URLSearchParams(location.search);
-  recallPage.connect((...message) => host.send(...message));
+  recallPage.connect((op, more) => host.send(op, more));
   host.listen(recallPage.receive);
 
   for (const name of ['Saffron', 'Harbor', 'Bluejay', 'Fern', 'Bramble', 'Iris', 'Canyon', 'Graphite']) {

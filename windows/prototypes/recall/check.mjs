@@ -136,11 +136,11 @@ const contrast = `(() => {
 async function firstSession() {
   await open('absent');
   assert.equal(await shown('saved'), false);
-  await use('install');
-  await wait(`${el('notice')}.textContent.includes('still off')`);
-  assert.equal(await focus(), 'enable');
+  await use('op-install');
+  await wait(`${el('notice')}.textContent === 'Recall is installed and off.'`);
+  assert.equal(await focus(), 'op-enable');
   await press('Enter');
-  await wait(`${el('notice')}.textContent.includes('Recording is off')`);
+  await wait(`${el('notice')}.textContent === 'Recall is on. It isn’t recording.'`);
   assert.equal(await shown('live'), false, 'Turning on must not record');
   await use('review');
   assert.equal(await focus(), 'consent-name');
@@ -193,7 +193,7 @@ async function stopping() {
     ${el('stop')}.click();
     return locked;
   })()`), [true, false]);
-  assert.equal(await js('recallHost.state.recording'), false);
+  assert.equal(await js('recallHost.state.facts.recording'), false);
   await wait(`${el('live')}.hidden && ${el('notice')}.textContent.startsWith('Recording stopped. 1 saved page')`);
   await wait(`document.querySelectorAll('#results li').length === 5`);
   assert.equal(await js('recallHost.visit()'), false);
@@ -252,7 +252,8 @@ async function forgetting() {
   await use('clear');
   await use('confirm-yes');
   await wait(`${el('notice')}.textContent.includes('history cleared')`);
-  assert.equal(await shown('saved'), true, 'The key and lists are still reported');
+  await use('storage-summary');
+  assert.match(await text('storage'), /their key and your site lists.*Turn this feature off before deleting it/);
 }
 
 async function limitsAndRemoval() {
@@ -279,30 +280,60 @@ async function limitsAndRemoval() {
   await use('cancel');
   assert.equal(await focus(), 'review');
 
-  await use('disable');
-  await wait(`${el('notice')}.textContent.includes('still on this PC')`);
-  assert.ok(await shown('erase'), 'Data can be deleted while Recall is off');
+  // The card follows the feature manager. Nothing can delete data while on.
+  await use('storage-summary');
+  assert.equal(await js(`!!${el('op-deleteData')}`), false);
+  await use('op-disable');
+  await wait(`${el('notice')}.textContent === 'Recall is off. Your Recall data is still in this profile.'`);
+  assert.equal(await focus(), 'op-enable');
   assert.equal(await shown('search'), false);
-  await use('remove');
-  assert.equal(await js(el('also-erase') + '.checked'), false, 'Keeping data is the default');
+  await use('op-remove');
+  assert.equal(await js(`${el('confirm')}.open`), false, 'Removing is immediate');
+  await wait(`${el('notice')}.textContent.startsWith('Recall was removed from this profile. Still on this device: your Recall data')`);
+  assert.equal(await focus(), 'storage-summary');
+  assert.equal(await js('recallHost.state.pages.length'), 2);
+  await use('op-deleteData');
+  assert.equal(await focus(), 'confirm-cancel');
+  await shoot('delete-data');
+  await js('recallHost.state.failing = true');
   await use('confirm-yes');
-  await wait(`${el('status')}.textContent.includes('still here') && !${el('install')}.hidden`);
-  await use('erase');
+  await wait(`${el('problem')}.textContent.startsWith('Couldn’t delete all of your Recall data')`);
+  assert.ok(await shown('op-deleteData'), 'It can be tried again');
+  await js('recallHost.state.failing = false');
+  await use('op-deleteData');
   await use('confirm-yes');
-  await wait(`${el('notice')}.textContent.includes('was deleted')`);
-  assert.equal(await shown('saved'), false);
+  await wait(`${el('notice')}.textContent === 'Your Recall data was deleted from this profile.'`);
+  assert.match(await text('storage'), /No Recall data in this profile/);
+  assert.equal(await focus(), 'storage-summary');
 
+  for (const scene of ['removed', 'paused', 'failed']) {
+    await open(scene);
+    await use('storage-summary');
+    await use('op-deleteData');
+    await use('confirm-yes');
+    await wait(`${el('notice')}.textContent.includes('was deleted')`);
+  }
+
+  // Removing ends a session. A question about an older state closes itself.
   await open('recording');
-  await use('remove');
-  await use('also-erase', ' ');
-  await use('confirm-yes');
-  await wait(`${el('notice')}.textContent.includes('its data deleted')`);
-  assert.equal(await js('recallHost.state.recording || recallHost.state.pages.length > 0'), false);
+  await use('storage-summary');
+  await use('op-remove');
+  await wait(`${el('notice')}.textContent.startsWith('Recall was removed')`);
+  assert.equal(await js('recallHost.state.facts.recording'), false);
+  assert.equal(await shown('live'), false);
+  await open('off');
+  await use('storage-summary');
+  await use('op-deleteData');
+  await js('recallHost.restart()');
+  await wait(`!${el('confirm')}.open && ${el('problem')}.textContent.includes('changed in another window')`);
+  assert.equal(await js('recallHost.state.pages.length'), 4);
 
-  await open('unreadable');
+  await open('lists');
   assert.equal(await shown('review'), false);
   assert.match(await text('capture-status'), /could not be read/);
-  assert.equal(await shown('erase'), true);
+  await open('settings');
+  await use('storage-summary');
+  assert.equal(await js(`!!${el('op-deleteData')}`), false, 'As the feature manager specifies');
 }
 
 async function looks() {
@@ -324,12 +355,15 @@ async function looks() {
       const [ratio, where] = await js(contrast);
       assert.ok(ratio >= 4.5, `${palette} ${scheme} contrast is ${ratio.toFixed(2)} at "${where}"`);
     }
-    await open('off');
-    await shoot('off-' + scheme);
+    for (const scene of ['removed', 'paused']) {
+      await open(scene);
+      await js(`document.querySelector('.storage').open = true`);
+      await shoot(scene + '-' + scheme);
+    }
   }
   await media('light');
   await open('recording');
-  await js(`document.querySelector('.facts').open = true; ${el('recent')}.click()`);
+  await js(`document.querySelectorAll('details').forEach(e => { e.open = true; }); ${el('recent')}.click()`);
   await wait(`document.querySelectorAll('#results li').length === 4`);
   for (const width of [1000, 590, 420, 320]) {
     await size(width);

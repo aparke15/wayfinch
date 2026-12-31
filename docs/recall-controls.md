@@ -2,6 +2,8 @@
 
 This is the handover for finishing Recall's controls on Windows. It lists what the preview already does, what stays on the PC, the proposed screens and what the native host must add. The [prototype](../windows/prototypes/recall/README.md) shows the result with made-up pages.
 
+**The [feature manager design](feature-manager.md) is the source for the Recall card**: its states, wording, removal, Delete Recall data and the snapshot the host sends. This document covers what Recall adds, namely its panels, the messages behind them, and the files to delete and in which order.
+
 Two rules hold in every state. **Adding Recall or turning it on never starts recording. Each session needs a new review and approval.**
 
 ## What works today
@@ -36,13 +38,13 @@ Each profile keeps Recall files in its `Wayfinch` folder.
 | --- | --- | --- | --- |
 | Stop recording | The session and its approval | Every saved page, still searchable | [Binding test](../bindings/tests/windows.rs) |
 | Turn off | Search and recording | All four kinds of file | [Controls test](../core/tests/recall_controls.rs) |
-| Remove | The above and this profile's registration | The same files, and the shared `recall.dll` | Controls test, [module registry](../core/src/modules.rs) |
-| Remove the shared feature in Setup | `recall.dll` for every profile | All profile data. A profile that had Recall on keeps that setting. | [Setup source](../windows/setup/DeploymentModules.cs) |
+| Remove from profile | The above and this profile's registration | The same files, and the shared `recall.dll` | Controls test, [module registry](../core/src/modules.rs) |
+| Remove shared file, in Setup | `recall.dll` for every profile | All profile data. A profile that had Recall on keeps that setting. | [Setup source](../windows/setup/DeploymentModules.cs) |
 | Uninstall Wayfinch | The browser, the saved earlier version, packages, shortcuts and Windows entries | The profile folder with all Recall files. A later install by the same Windows account uses it again. | [Setup source](../windows/setup/Deployment.cs), [profile location](distribution.md#your-profile) |
 | Forget a page | Its address, title, text and visits | Key, lists and file. **Its words can remain in the encrypted search index.** | Core tests and a one-off probe, below |
-| Clear history | Every saved page | Key, lists and the encrypted file at its old size | Controls test and probe |
+| Clear Recall history | Every saved page | Key, lists and the encrypted file at its old size | Controls test and probe |
 | Clear browsing data | Nothing in Recall | Everything | No Wayfinch code connects the two. Not tried in a browser. |
-| Delete Recall data (proposed) | All four kinds of file | Copies in backups or recoverable from the drive | Prototype only |
+| Delete Recall data (proposed) | All four kinds of file | Recall itself, the shared file, and copies in backups or recoverable from the disk | Prototype only |
 
 A portable kit keeps its profile inside the kit folder, so deleting that folder deletes its Recall data too. A managed policy can move the profile elsewhere.
 
@@ -50,23 +52,28 @@ A portable kit keeps its profile inside the kit folder, so deleting that folder 
 
 ## State table
 
-| State | Status text | Controls | Leaves by |
-| --- | --- | --- | --- |
-| Not added, no data | Not in this profile | Install | Install → Off |
-| Not added, data present | Not in this profile. Recall data from earlier is still here. | Install, Delete Recall data | Install → Off. Delete → no data. |
-| Off, no data | Off | Turn on, Remove | Turn on → On |
-| Off, data present | Off. Saved Recall data is still here. | Turn on, Remove, Delete Recall data | Turn on → On |
-| Could not start | Could not start. Check the package and saved settings. | Turn off, Remove, Delete Recall data if present | Turn off → Off |
-| On, not recording | On · Not recording | Search, Recent pages, Forget, Review recording, Keep pages, Clear history, Delete Recall data, Turn off, Remove | Review and start → Recording |
-| Reviewing | On · Not recording | The above, plus both lists, agreement, Start, Cancel | Start needs valid lists, a finished check of those exact lists and agreement |
-| Recording | On · Recording pages | **Stop, always enabled.** Search and Recent pages. Forget, Clear history and Keep pages are disabled with a reason. Turn off, Remove and Delete Recall data stop recording first. | Stop, app menu, Turn off, Remove, Delete Recall data, last regular window closed, browser exit or a failed write → not recording |
-| Lists unreadable | On · Not recording | Everything except Review recording | Delete Recall data resets the lists and deletes every page |
+The [feature manager table](feature-manager.md#states-and-wording) gives the status line, detail and actions for every state of the card. These rows add what Recall's panels do.
 
-Restarting the browser never returns to Recording or Reviewing.
+| State | Recall panels | Data |
+| --- | --- | --- |
+| Any state where Recall isn't running | None | **Delete Recall data…** if data is present or can't be checked |
+| Settings unreadable | None | No deletion. See [the exception](#one-case-without-a-way-to-delete). |
+| On · Not recording | Search, Recent pages, Forget, Review recording, Keep pages and Clear Recall history | Turn Recall off before deleting the key and lists |
+| The same, reviewing | The above, plus both lists, agreement, Start and Cancel | Start needs valid lists, a finished check of those exact lists and agreement |
+| On · Recording pages | **Stop, always enabled.** Search and Recent pages work. Forget, Clear Recall history and Keep pages are disabled with a reason. | As above |
+| On, site lists unreadable | Everything except Review recording | Deleting Recall data resets the lists. It also deletes every page. |
+
+A session ends with Stop, the app menu, Turn off, Remove from profile, the last regular window closing, a browser exit, a failed write or a pause. Turning off or removing ends it even if that change can't be saved. Restarting, resuming or trying again never starts one.
+
+### One case without a way to delete
+
+The feature manager refuses every change while `modules.json` can't be read, and the host never replaces that file. **If it stays damaged, the browser offers no way to delete Recall data.** Deleting the files by hand or repairing `modules.json` still works. This document follows the design as written. The owner may want to allow deletion there, because it needs only fixed file names and proof that Recall isn't running.
+
+A profile where **Turn off** can't be saved is similar, but **Clear Recall history** still removes the pages if the index can be written.
 
 ## Message text
 
-The prototype holds the full wording. These are the messages with consequences.
+Card messages, including those after Turn off, Remove from profile and Delete Recall data, come from the [feature manager](feature-manager.md#every-transition). The prototype holds the full wording for the panels. These have consequences.
 
 | Moment | Text |
 | --- | --- |
@@ -74,54 +81,66 @@ The prototype holds the full wording. These are the messages with consequences.
 | Review, no match | No saved pages match these lists, so starting deletes nothing. |
 | Review, bad entry | Line 2 isn’t a valid host, path or pattern. Fix or remove it to continue. |
 | Stopped | Recording stopped. 3 saved pages from this session. Choose Recent pages to review. |
-| Controls held back | Stop recording to forget pages, clear history or change how long pages are kept. |
-| Turned off | Recall is off. Saved pages, their key and your site lists are still on this PC. |
-| Remove dialog | This stops recording and search. Saved Recall data stays on this PC unless you also delete it here. |
-| Remove choice, unticked | Also delete this profile’s saved pages, key and site lists |
+| Controls held back | Stop recording to forget pages, clear Recall history or change how long pages are kept. |
 | Forget dialog | This isn’t a secure erase. Words from deleted pages can stay in the encrypted file until you clear history or delete Recall data. |
 | Clear dialog | This deletes every saved page in this profile, not just these results. Your key, site lists and browsing history stay. You can’t undo it. |
-| Delete dialog | This stops recording, then deletes every saved page, the key and both site lists from this profile. Your browsing history stays. You can’t undo it. |
-| Delete failed | Some Recall data could not be deleted. Close other Wayfinch windows and try again. |
+| Lists unreadable | Your saved site lists could not be read, so recording can’t start. The file was left as it is and search still works. To reset the lists, turn Recall off and choose Delete Recall data. That also deletes every saved page. |
 | Age limit | Counted from the last time a page was saved. Old pages are deleted only while Recall is on. Past 300 MiB of saved text, Recall also drops the oldest text but keeps those pages’ addresses, titles and visit times. |
 
-The panel **What stays on this PC** belongs beside the existing **What Recall sees and keeps** panel, whose text is still correct. If Delete Recall data ships, the last line of that panel should name it.
+The panel **What stays on this PC** goes beside **What Recall sees and keeps**. The feature manager's wording for the deletion dialog is accurate for Recall, including its note about traces.
 
 ## What the native host must provide
 
-No native code was changed. Names on the left are the prototype's. Follow the [trusted page rules](security.md): every change needs a fresh user activation, and the page never supplies an address or a site.
+No native code was changed. The host sends the [feature manager snapshot](feature-manager.md#what-the-native-host-must-report) after every change and in reply to every action. Its `data`, `running` and `recording` facts, `revision`, `reply` and `result` apply to Recall unchanged. Follow the [trusted page rules](security.md): every change needs a fresh user activation, and the page never supplies an address or a site.
 
-| Message | Host work | Needs |
+### Added to the snapshot
+
+A `recall` object, or null while Recall isn't running.
+
+| Field | Meaning |
+| --- | --- |
+| `sensitive`, `excluded`, `readable` | The saved lists, as in today's `capture` |
+| `saved` | Distinct pages saved this session. It doesn't change `revision`, like download progress. `wayfinch_recall_capture` returns 1 for unchanged pages too, so count addresses. |
+| `keepDays` | The age limit. 0 keeps pages until they are deleted. |
+| `epoch` | Changes when this page's result list is no longer valid. A deletion the page asked for sends `removed` instead. |
+| `error` | Why recording failed or stopped, as in today's `captureError` |
+
+A `result` for `forget` or `retain` also has `count` and `removed`, the positions that are gone.
+
+### Added actions
+
+Each carries `revision`. **The host must accept `stop` at any revision.** An outdated page must always be able to end recording, and `result.op` lets that reply overlap another. Refuse any other change from an outdated page.
+
+| Action | Host work | Needs |
 | --- | --- | --- |
-| Every status reply | Add `request`, naming the message it answers. Stop can then overlap another request. | `page.cc` only |
 | `stop` | Already immediate. Keep the page's Stop button out of its busy state. | Features page only |
-| Recent pages | Send the existing search `after:1970-01-01`. It lists the 20 newest pages. | Nothing. A core test covers the query. |
-| `capture.saved` | Count reports that `wayfinch_recall_capture` stored since the start. It returns 1 for unchanged pages too, so count distinct addresses. | Host counter |
-| `data.present` | Report whether any Recall file exists, also when Recall is off or not added. Check names only. | Base host. No package. |
+| `search` | Recent pages sends the existing query `after:1970-01-01`, which lists the 20 newest. | Nothing. A core test covers the query. |
 | `check` (token, both lists) | Return the first bad list and line, and how many saved pages match. Read only. Echo the token so an old answer can't approve new text. | A read-only match count in the core. The line can come from testing each line alone with `Rules::new`. |
-| `forget` (position, `page` or `site`) | For a site, use the `site` value the host kept with that result. Return the count and removed positions, and blank those positions without renumbering the rest. | A site option in `Store::forget` and the C interface. Today `ResultAction` and `Status` drop the whole list. |
+| `start` (both lists) | As today | — |
+| `forget` (position, `page` or `site`) | For a site, use the `site` value the host kept with that result. Blank removed positions without renumbering the rest. | A site option in `Store::forget` and the C interface. Today `ResultAction` and `Status` drop the whole list. |
+| `clear` | As today | — |
 | `age` (days) | Count pages last saved before the limit. Read only. | Core count (D6) |
 | `retain` (days) | Save the setting, then delete older pages. Refuse while recording. | Core deletion and storage (D6) |
-| `erase` (also remove) | See below | Base host and D6 |
 
 **Age limit.** Measure from `last_seen`, so a new visit keeps a page. Apply it when Recall starts, when a session starts and once a day while Recall is on. An unreadable setting must mean "keep", never a guess. A PC clock set far ahead would delete pages early, so D6 should decide on a safeguard.
 
-**Delete Recall data.** One host operation, available in every state and without loading `recall.dll`.
+**Deleting Recall data.** This confirms the list and order that the feature manager's `deleteData` action asks D8 for. It runs in the base host without loading `recall.dll`.
 
-1. End the session and discard queued reports. Run on the profile worker so that no search still has the file open.
+1. Refuse unless Recall isn't running in this profile. Run on the profile worker, after the service has released the index.
 2. Delete `recall.key` first. If the rest is interrupted, what remains can't be opened without another copy of the key.
-3. Delete `recall.db`, `recall.db-wal`, `recall.db-shm`, any `recall.db-journal`, then `recall.rules`.
-4. If asked, remove the profile's registration in the same operation.
-5. Report success only when every file is gone. Otherwise keep offering the control.
-6. Expire result lists in every window.
+3. Delete `recall.db`, `recall.db-wal`, `recall.db-shm`, any `recall.db-journal`, then `recall.rules`. Include the age limit if D6 stores it in its own file.
+4. Report `data: none` only when every file is gone. Otherwise report failure with code `delete`, keep `data: present` and leave the action available.
+
+Report `data` from file names alone. Any one of these files counts as present, because the lists and the key matter without the index.
 
 **Stop on more surfaces.** A Stop button beside the recording text on New tab and Settings would save opening the menu. `StopRecording` in `hooks.h` already does the work. Those pages belong to other assignments.
 
 ## Decisions for the owner
 
-1. **Offer Delete Recall data in every state?** Recommended. Without it, someone who removed Recall can't delete what it saved.
+1. **Offer Delete Recall data in every state where Recall isn't running?** Recommended, as the feature manager proposes. Without it, someone who removed Recall can't delete what it saved.
 2. **Default for Keep pages.** Recommended: 90 days for a profile that has never recorded, shown in the review. Keep "Until I delete them" for existing profiles so an update never deletes pages. The prototype starts at "Until I delete them", which is today's behavior.
-3. **Tick "Also delete" by default when removing?** Recommended: no. Removal keeps data everywhere else in Wayfinch.
-4. **Forget a whole site from a result?** Recommended. It covers subdomains, and the dialog names the site.
+3. **Forget a whole site from a result?** Recommended. It covers subdomains, and the dialog names the site.
+4. **Allow deletion while feature settings can't be read?** Recommended, in the feature manager design. See [the exception](#one-case-without-a-way-to-delete).
 
 ## Not verified
 

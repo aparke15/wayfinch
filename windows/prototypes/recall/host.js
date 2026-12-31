@@ -2,7 +2,8 @@
 'use strict';
 
 // A stand-in for the browser host, with made-up pages in memory. It follows
-// profile.cc and page.cc where they already have a behavior. Additions are
+// profile.cc and page.cc where they already have a behavior. The feature card
+// uses the facts, permissions and steps of ../features. Recall's additions are
 // listed in docs/recall-controls.md. It proves nothing about the real host.
 globalThis.createRecallHost = ({now = () => Date.now(), later = run => setTimeout(run, 60)} = {}) => {
   const DAY = 864e5;
@@ -19,9 +20,11 @@ globalThis.createRecallHost = ({now = () => Date.now(), later = run => setTimeou
     ['Statement', 'https://bank.example/statement', 'bank.example', 'This page is on the sensitive list.'],
   ];
   const s = {
-    module: 0, recording: false, index: false, key: false, lists: null, damaged: false,
-    pages: [], keepDays: 0, session: 0, failing: false, error: '', visit: 0,
+    facts: undefined, index: false, lists: null, damaged: false, pages: [],
+    keepDays: 0, session: 0, failing: false, error: '', visit: 0,
   };
+  let revision = 0;  // Changes with the state, but not with the session's page count.
+  let epoch = 0;  // Changes when a list of results is no longer valid.
   let results = [];  // Pages at the positions the page last saw. Null once deleted.
   let receive = () => {};
 
@@ -44,40 +47,47 @@ globalThis.createRecallHost = ({now = () => Date.now(), later = run => setTimeou
     for (const i of positions) results[i] = null;
     return positions;
   };
-  const present = () => s.index || s.key || !!s.lists || s.damaged;
-
-  function status(request, extra = {}) {
-    const on = s.module === 2;
-    return {
-      request,
-      recall: {state: s.module, available: true, active: on},
-      capture: on ? {
-        recording: s.recording, saved: s.session, readable: !s.damaged,
-        sensitive: s.damaged ? '' : s.lists?.[0] ?? DEFAULTS, excluded: s.damaged ? '' : s.lists?.[1] ?? '',
-      } : undefined,
-      data: {present: present(), keepDays: s.keepDays},
-      captureError: s.error, ...extra,
-    };
-  }
+  const snapshot = (result = null, reply = false) => structuredClone({
+    revision, network: 'online', setup: true, result: result && {id: 'recall', ...result}, reply,
+    features: {recall: s.facts},
+    recall: s.facts.running ? {
+      epoch, saved: s.session, readable: !s.damaged, keepDays: s.keepDays, error: s.error,
+      sensitive: s.damaged ? '' : s.lists?.[0] ?? DEFAULTS, excluded: s.damaged ? '' : s.lists?.[1] ?? '',
+    } : null,
+  });
+  const publish = () => receive('snapshot', snapshot());
+  const expire = () => { results = []; ++epoch; };
+  const answer = (op, ok, more = {}) => {
+    ++revision;
+    later(() => receive('snapshot', snapshot({op, ok, ...more}, true)));
+  };
   const reply = (name, make) => later(() => receive(name, make()));
-  const answer = (request, extra) => reply('status', () => status(request, extra));
-  const changed = expired => receive('changed', expired);
 
+  // An action on the feature card, by the rules in the feature manager design.
+  function change(op) {
+    const context = {network: 'online', setup: true};
+    if (!FeatureStates.operations('recall', s.facts, context).includes(op)) {
+      answer(op, false, {code: 'refused'});
+      return;
+    }
+    const code = {enable: 'start', resume: 'start', retry: 'start', disable: 'save', remove: 'save', deleteData: 'delete'}[op];
+    const {feature, result} = FeatureHost.step('recall', s.facts, op, s.failing ? code : undefined);
+    s.facts = feature;
+    if (result?.ok) {
+      s.error = '';
+      expire();
+      if (feature.running) drop(older(s.keepDays));
+      if (op === 'deleteData') Object.assign(s, {pages: [], index: false, lists: null, damaged: false, keepDays: 0});
+    }
+    ++revision;
+    later(() => receive('snapshot', snapshot(result, true)));
+  }
+
+  const idle = () => s.facts.running && !s.facts.recording && !s.failing;
+
+  // Recall's own messages, all from its panels.
   const messages = {
-    inspect: () => answer('inspect'),
-    change(action) {
-      const from = {install: [0], enable: [1], disable: [2], remove: [1, 2]}[action];
-      if (action === 'disable' || action === 'remove') s.recording = false;
-      const ok = !!from?.includes(s.module) && !s.failing;
-      if (ok) {
-        s.module = {install: 1, enable: 2, disable: 1, remove: 0}[action];
-        s.error = '';
-        results = [];
-        if (action === 'enable') drop(older(s.keepDays));
-      }
-      answer(action, {changed: ok});
-    },
-    check(token, ...lists) {
+    check({token, lists}) {
       const bad = lists.map(badLine);
       const list = bad.findIndex(Boolean);
       reply('checked', () => ({
@@ -85,27 +95,26 @@ globalThis.createRecallHost = ({now = () => Date.now(), later = run => setTimeou
         matches: list < 0 ? s.pages.filter(page => listed(page.url, ...lists)).length : 0,
       }));
     },
-    start(...lists) {
+    start({lists}) {
       s.error = '';
-      if (s.module === 2 && !s.recording && !s.damaged) {
-        if (s.failing || lists.some(badLine)) {
-          s.error = 'Recording could not start. Check the site lists and the protected files in this profile.';
-        } else {
-          s.lists = lists;
-          s.index = s.key = s.recording = true;
-          s.session = 0;
-          drop(s.pages.filter(page => listed(page.url, ...lists)));
-          results = [];
-        }
+      const ready = s.facts.running && !s.facts.recording && !s.damaged;
+      const ok = ready && !s.failing && !lists.some(badLine);
+      if (ok) {
+        Object.assign(s, {lists, index: true, session: 0});
+        Object.assign(s.facts, {recording: true, data: 'present'});
+        drop(s.pages.filter(page => listed(page.url, ...lists)));
+        expire();
+      } else if (ready) {
+        s.error = 'Recording could not start. Check the site lists and the protected files in this profile.';
       }
-      answer('start');
+      answer('start', ok);
     },
     stop() {
       // The real host drops the capture session before the worker replies.
-      s.recording = false;
-      answer('stop');
+      s.facts.recording = false;
+      answer('stop', true);
     },
-    search(query) {
+    search({query}) {
       const recent = query === 'after:1970-01-01';
       const hits = s.pages.filter(page => recent ||
           (page.title + ' ' + page.text).toLowerCase().includes(query.toLowerCase()))
@@ -114,87 +123,98 @@ globalThis.createRecallHost = ({now = () => Date.now(), later = run => setTimeou
       reply('results', () => !s.index ? 'missing' : JSON.stringify(hits.map(({title, url, site, text, at}) =>
           ({title, url, site, snippet: recent ? '' : text, lastSeen: at}))));
     },
-    forget(position, scope) {
+    forget({position, scope}) {
       const page = results[position];
-      if (!page || s.recording || s.failing) {
-        answer('forget', {forgotten: false});
+      if (!page || !idle()) {
+        answer('forget', false);
         return;
       }
       const host = url => new URL(url).hostname;
       const gone = s.pages.filter(other => scope === 'site'
           ? host(other.url) === page.site || host(other.url).endsWith('.' + page.site)
           : other.url.split('#')[0] === page.url.split('#')[0]);
-      answer('forget', {forgotten: true, count: gone.length, removed: drop(gone)});
+      answer('forget', true, {count: gone.length, removed: drop(gone)});
     },
     clear() {
-      const ok = s.module === 2 && !s.recording && !s.failing;
-      if (ok) drop([...s.pages]);
-      answer('clear', {forgotten: ok});
+      const ok = idle();
+      if (ok) {
+        drop([...s.pages]);
+        expire();
+      }
+      answer('clear', ok);
     },
-    age: days => reply('age', () => ({days, matches: older(days).length})),
-    retain(days) {
-      const ok = s.module === 2 && !s.recording && !s.failing;
+    age: ({days}) => reply('age', () => ({days, matches: older(days).length})),
+    retain({days}) {
+      const ok = idle();
       const gone = ok ? older(days) : [];
       if (ok) s.keepDays = days;
-      answer('retain', {retained: ok, count: gone.length, removed: drop(gone)});
-    },
-    erase(remove) {
-      s.recording = false;
-      const ok = !s.failing;
-      if (ok) {
-        s.pages = results = [];
-        s.index = s.key = s.damaged = false;
-        s.lists = null;
-        s.keepDays = 0;
-      }
-      if (remove) s.module = 0;
-      answer(remove ? 'remove' : 'erase', {erased: ok, changed: true});
+      answer('retain', ok, {count: gone.length, removed: drop(gone)});
     },
     open: () => {},
   };
+  // Reading is harmless, and a stop must never be refused as out of date.
+  const anytime = ['stop', 'check', 'search', 'age', 'open'];
 
   return {
     state: s,
     listen: callback => { receive = callback; },
-    send(name, ...args) {
-      if (!Object.hasOwn(messages, name)) throw new Error('Unknown message ' + name);
-      messages[name](...args);
+    send(op, {revision: seen, ...more} = {}) {
+      if (op === 'inspect') later(() => receive('snapshot', snapshot(null, true)));
+      else if (!anytime.includes(op) && seen !== revision) {
+        later(() => receive('snapshot', snapshot({op, ok: false, code: 'stale'}, true)));
+      } else if (Object.hasOwn(messages, op)) messages[op](more);
+      else change(op);
     },
     scene(name) {
+      const [key, facts, more] = {
+        absent: ['available/on-device', {}],
+        removed: ['available/on-device', {data: 'present'}],
+        off: ['off/ready'],
+        on: ['active/on'],
+        recording: ['active/on', {recording: true}],
+        lists: ['active/on', {}, {damaged: true}],
+        paused: ['paused/ready'],
+        failed: ['failed/start'],
+        settings: ['failed/settings'],
+      }[name];
+      s.facts = {...FeatureFixtures.make('recall', key).feature, ...facts};
+      const kept = s.facts.data === 'present';
       Object.assign(s, {
-        module: {absent: 0, off: 1}[name] ?? 2, recording: name === 'recording', damaged: name === 'unreadable',
-        index: name !== 'absent', key: name !== 'absent', lists: name === 'absent' ? null : [DEFAULTS, ''],
-        pages: name === 'absent' ? [] : fresh.map(([title, url, site, text, days]) =>
-            ({title, url, site, text, at: now() - days * DAY})),
-        keepDays: 0, session: 0, failing: false, error: '',
+        index: kept, lists: kept ? [DEFAULTS, ''] : null, damaged: false, keepDays: 0, session: 0, failing: false, error: '',
+        pages: kept ? fresh.map(([title, url, site, text, days]) => ({title, url, site, text, at: now() - days * DAY})) : [],
+        ...more,
       });
-      results = [];
-      changed(true);
+      expire();
+      ++revision;
+      publish();
     },
     // What the browser does without this page asking.
     visit() {
       const [title, url, site, text] = visits[s.visit++ % visits.length];
-      if (!s.recording || listed(url, ...s.lists)) return false;
+      if (!s.facts.recording || listed(url, ...s.lists)) return false;
       if (s.failing) {
-        s.recording = false;
+        s.facts.recording = false;
         s.error = 'Recording stopped because Recall could not update the encrypted index.';
+        ++revision;
       } else {
         s.pages = [...s.pages.filter(page => page.url !== url), {title, url, site, text, at: now()}];
         ++s.session;
       }
-      changed(false);
+      publish();
       return true;
     },
     menuStop() {
-      s.recording = false;
-      changed(false);
+      s.facts.recording = false;
+      ++revision;
+      publish();
     },
     restart() {
-      s.recording = false;
-      s.session = 0;
-      s.error = '';
-      if (s.module === 2) drop(older(s.keepDays));
-      changed(true);
+      s.facts.recording = false;
+      Object.assign(s, {session: 0, error: ''});
+      if (s.facts.running) drop(older(s.keepDays));
+      expire();
+      ++revision;
+      publish();
     },
   };
 };

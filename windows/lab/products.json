@@ -1,0 +1,24 @@
+{
+  "preview": {
+    "installFolder": "Programs\\Wayfinch Development",
+    "browser": "Current\\browser\\wayfinch.exe",
+    "setup": "WayfinchSetup.exe",
+    "profile": "Wayfinch\\Development\\User Data",
+    "uninstallKey": "Wayfinch.Development",
+    "registeredName": "Wayfinch Development",
+    "progId": "WayfinchDevelopmentHTML",
+    "shortcuts": "*Wayfinch Development*"
+  },
+  "beta": {
+    "pending": "B1 has not published the beta's names, folders and Windows IDs"
+  },
+  "brave": {
+    "installFolder": "BraveSoftware\\Brave-Browser\\Application",
+    "browser": "brave.exe",
+    "profile": "BraveSoftware\\Brave-Browser\\User Data",
+    "uninstallKey": "BraveSoftware Brave-Browser",
+    "registeredName": "Brave*",
+    "progId": "BraveHTML*",
+    "shortcuts": "Brave*"
+  }
+}

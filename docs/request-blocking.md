@@ -11,7 +11,7 @@ This settles what Wayfinch’s own request rules cover in the Windows MVP and ho
 3. **A Wayfinch site exception switches off Wayfinch rules only.** If Shields blocks the request, it stays blocked. Likewise, turning Shields off for a site leaves Wayfinch rules on.
 4. **Rules cover regular windows only.** Private and guest windows get no Wayfinch rules or exceptions. Shields follows its own settings there.
 5. **A site exception covers one exact top-level origin**, meaning the scheme, host and port together. It overrides every Wayfinch rule, including `$important`.
-6. **A rule list with a line we can’t honor doesn’t turn on.** The editor points to the line and the saved list stays as it was.
+6. **A rule list with a line we can’t honor doesn’t turn on.** The editor points to the line and the saved list stays as it was. *Recommended. Awaiting the owner’s decision.*
 7. **If a check fails, the request goes ahead.** If the feature can’t start, Features says so. A list that is still loading makes requests wait.
 
 Remote subscriptions, cosmetic filtering, scriptlets, replacement resources, and changes to addresses or headers are outside the MVP.
@@ -85,7 +85,7 @@ Within Wayfinch, the first match in this list decides:
 
 A rule with no type covers every checked type, including frames.
 
-Don’t promise “blocks all connections to a host”. Say that rules cover requests pages make over HTTP and HTTPS, and name WebSockets and opening a page directly as exceptions.
+Don’t promise “blocks all connections to a host”. Say that rules cover requests pages make over HTTP and HTTPS, and name WebSockets and opening a page directly as exceptions. *Leaving those two unchecked in the MVP is a recommendation awaiting the owner’s decision.*
 
 ### Shared and service workers
 

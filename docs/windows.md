@@ -113,7 +113,7 @@ In a 35-minute regular session we also saw a request to `safebrowsing.brave.com`
 
 These are engine services, listed with proposed keep, replace and disable decisions in the [service register](services.md). Shields can check for updates even if you never install Wayfinch’s request blocking package. The component updater does not update Wayfinch itself. Wayfinch no longer starts the upstream new-tab artwork service on its own or supplies a default URL for experiment seeds. An explicit experiment server override still works.
 
-The [network test](../windows/test-network.mjs) blocks DNS, rejects connections at a local proxy and compares the attempted requests and component IDs on first use and restart. This measures attempts with missing components. Successful downloads, follow-up requests and ordinary browsing still need separate testing.
+The [network test](../windows/test-network.mjs) blocks DNS, rejects connections at a local proxy and compares the attempted requests and component IDs on first use and restart. This measures attempts with missing components. Successful downloads, follow-up requests and ordinary browsing still need separate testing. See the [connected measurements](background-traffic.md).
 
 ## Build from source
 

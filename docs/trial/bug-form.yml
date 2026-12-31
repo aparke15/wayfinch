@@ -1,3 +1,6 @@
+# DRAFT, NOT ACTIVE. The owner has not approved a public issue form.
+# Once approved, move this file to .github/ISSUE_TEMPLATE/bug_report.yml and
+# delete these three lines. GitHub offers it once it reaches the default branch.
 name: Reproducible bug
 description: Report a bug that others can reproduce with made-up data.
 labels: ["bug"]

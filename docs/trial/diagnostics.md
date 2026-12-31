@@ -4,7 +4,7 @@
 
 **Wayfinch has no diagnostics export and sends no trial report.** A tester copies the values they choose into the form below, reads it back and sends it through the [private channel](reporting.md#send-a-private-report). Agreeing in the consent form doesn't mean agreeing to every report. A blank answer is always fine.
 
-Engine services are a separate matter. The [privacy disclosure](privacy.md#what-leaves-your-pc) covers those.
+Engine services are a separate matter. The [privacy disclosure](privacy.md#what-leaves-your-pc) covers those. Brave's own broken-site form isn't a trial route. It sends the site's address to Brave (S19), so don't use it.
 
 ## Allowed fields
 

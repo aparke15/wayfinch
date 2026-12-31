@@ -29,6 +29,15 @@ Use low-risk sites and accounts you could afford to lose. Skip anything that mak
 
 **Outside the trial.** Avoid banking, health, legal, government and work accounts, real payments, other people's data, security testing of websites, managed PCs, and your only copy of any file or bookmark. Don't edit files in the profile or program folders. Go back to an earlier version only if the coordinator asks. Your profile is [not rolled back](../distribution.md#go-back) with the browser.
 
+### Online services to leave alone
+
+These can send personal details to Brave, Google or others, and [none is approved for the trial yet](privacy.md#services-you-or-a-website-can-start). Skip them unless the coordinator says otherwise.
+
+- Don't use **Brave's broken-site report form**. It sends the site's address, and a screenshot if you add one, to Brave. Use our [private route](reporting.md#send-a-private-report).
+- Don't set up sync or translate pages. Don't use speech recognition on websites.
+- Don't install extensions or accept a prompt to install Widevine for protected video. Use your other browser for streaming sites that need it.
+- Decline any offer to send crash reports, usage data or analytics.
+
 ## Four-week plan
 
 | Week | Focus | Also do |

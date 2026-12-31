@@ -27,9 +27,16 @@ This build is for invited testers. Read the [privacy disclosure](privacy.md) bef
 
 ## Known limits
 
-- Protection data. Startup tests saw the browser *try* to fetch component and dangerous-site lists while connections were blocked. Successful delivery is unproven. **PENDING A3 and A5.**
-- Background connections during everyday use haven't been fully measured. **PENDING A3.**
-- Which inherited online services will remain is undecided. **PENDING A4.**
+- **Protection data.** Startup tests saw the browser *try* to fetch component and dangerous-site lists while connections were blocked (S1, S2). Successful delivery is unproven. **PENDING A3 and A5.**
+- **Background connections.** The [service register](../services.md) lists what the source can contact. None of it has been fully measured. **PENDING A3.**
+- **Download checks** can send a file's hash, size, type, signature and other file details through Brave to a Google service (S3). **PENDING A4 sign-off.**
+- **Wi-Fi sign-in checks** contact Brave over unencrypted HTTP, and the setting to turn them off has no effect (S4). **PENDING A4 sign-off.**
+- **Extension updates** are expected to tell Google which extensions you have and their versions (S6). Whether extensions will be offered is **PENDING A4 sign-off.**
+- **Search addresses** carry Brave partner codes for DuckDuckGo, Qwant, Startpage, Ecosia, Yandex and Yahoo! JAPAN (S15). Replacing the codes is recommended. **PENDING A4 sign-off.**
+- **Crash upload** has no address in the current build. An official build adds Brave's, and a beta channel turns reporting on by default (S29). `[CONFIRM BOTH ARE OFF IN THIS BUILD]` Keeping upload off is **PENDING A4 sign-off.**
+- **Some streaming sites won't play.** Protected video needs Widevine, which is off by default and recommended to stay off (S9). **PENDING A4 sign-off.**
+- **Translate, sync, website speech recognition and push notifications** are recommended to stay off or be disabled (S10, S11, S12, S31). Don't rely on them. **PENDING A4 sign-off.**
+- **Brave's broken-site form goes to Brave,** not to this trial, and includes the site's address (S19). Use the [private route](reporting.md#send-a-private-report) instead. **PENDING A4 sign-off.**
 - Request blocking doesn't check top-level pages, WebSockets or private windows. If its engine reports an error, the request goes through.
 - Recall can't recognize every sensitive page or sign-in form. It reads a page once per session and misses text that appears later.
 - Recall's `long:` search filter misses many pages you spent a long time on.

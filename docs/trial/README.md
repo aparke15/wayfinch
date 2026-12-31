@@ -13,6 +13,7 @@ This pack covers a four-week browsing trial of Wayfinch on Windows with consenti
 | [Weekly log](weekly-log.md) | Testers and the trial coordinator |
 | [Release notes](release-notes.md) | Testers |
 | [Privacy disclosure](privacy.md) | Testers, before they consent |
+| [Public bug form](bug-form.yml) | Nobody yet. An inactive draft awaiting the owner's approval |
 
 ## Before anyone is invited
 
@@ -21,7 +22,8 @@ The [release decision](../windows-mvp.md#release-decision) allows a private tria
 - [ ] The release owner has recorded the exact version, build number and hashes.
 - [ ] The owner has filled every `[PLACEHOLDER]` and named someone for each [role](reporting.md#who-responds).
 - [ ] The private channel works. A test report reached the right people and was then deleted.
-- [ ] Every **PENDING A3** and **PENDING A4** mark in the [privacy disclosure](privacy.md) has been replaced with evidence or a decision.
+- [ ] Every **PENDING A3** and **PENDING A4 sign-off** mark in the [privacy disclosure](privacy.md) and [release notes](release-notes.md) has been replaced with evidence or a signed decision.
+- [ ] The candidate has no crash upload address, and crash and usage reporting are off. The [service register](../services.md#before-anyone-makes-a-release-build) explains how an official or beta build can turn them on (S29).
 - [ ] The disclosure and tester guide have been checked again against the candidate. File locations, names, signing and update steps are expected to change.
 - [ ] A qualified reviewer has approved the consent form, disclosure and supported regions.
 - [ ] The trial coordinator has walked through withdrawal on a clean Windows account.
@@ -37,7 +39,8 @@ The [release decision](../windows-mvp.md#release-decision) allows a private tria
 | Response times | The [proposed targets](reporting.md#severity) need someone available to meet them. Change them if nobody can. |
 | Who can pause the trial | Name one person and a backup before the first invitation. |
 | Whether a site's name can ever be reported | Keep the answer no. The cost is that some site-specific faults will stay unreproduced. |
-| Public issue form | Merge the [bug form](../../.github/ISSUE_TEMPLATE/bug_report.yml) with this pack. GitHub offers it to the public as soon as it reaches the default branch. |
+| Whether to offer a public bug form | Approve the [drafted form](bug-form.yml) once a private route is open. Then move it to `.github/ISSUE_TEMPLATE/bug_report.yml` and remove its draft notice. GitHub offers it to the public once it reaches the default branch. |
+| Which online services testers may use | Sign off the [service register](../services.md#decisions-for-the-owner). Until then, ask testers to [leave these services alone](tester-guide.md#online-services-to-leave-alone). |
 
 ## If something changes during the trial
 
@@ -45,8 +48,9 @@ Every fix gets a new build number. Tell testers what changed and record who move
 
 ## What this pack could not establish
 
-- What the browser sends after a successful connection, or during ordinary browsing. That is assignment A3.
-- Which Brave and Chromium services will ship, on what terms and with what data handling. That is A4.
-- Whether the engine sends crash or diagnostic reports in this configuration.
+- What the browser actually sends after a successful connection, or during ordinary browsing. The [service register](../services.md) describes this from source and published terms. Measured traffic is **PENDING A3**.
+- Which Brave and Chromium services will ship. The register recommends keeping, replacing or disabling each one. Those choices are **PENDING A4 sign-off**, and no provider has been asked for permission.
+- Whether every destination is listed. The register notes that reading source can miss some.
+- Whether the engine saves crash dumps on the PC. The register found no upload address in this build, but an official build adds Brave's (S29).
 - Whether withdrawal works as written on a clean Windows account. The steps come from the Setup source and [distribution guide](../distribution.md).
 - Which privacy laws, languages and notices apply. That depends on the regions chosen in B3 and on qualified review.

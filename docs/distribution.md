@@ -189,7 +189,7 @@ None of these tests cover real shortcuts, Windows registration or the default br
 
 ## Before a public release
 
-- **Signing.** Replace the development key with a protected release key and sign Setup, the `wayfinch.exe` launcher and the other browser files with a recognized publisher certificate.
+- **Signing.** Replace the development key with a protected release key and sign Setup, the `wayfinch.exe` launcher and the other browser files with a recognized publisher certificate. See [signing and hosting](signing-and-hosting.md) for the options.
 - **Updates.** Build a hosted update service with authenticated metadata.
 - **Key rotation.** Design a way to replace the update key. The build command requires the Setup in each package to trust the key that signed it, so updates can't move people to a new key.
 - **Distribution rights and notices.** Get a licensing review of everything in the bundle. Resolve the [open gaps](notices.md#remaining-gaps) and read the bundle's `release-check.txt`. Generated notices are not legal clearance.

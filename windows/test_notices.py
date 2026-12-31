@@ -104,17 +104,33 @@ class SelectionTests(unittest.TestCase):
                 self.assertIn(f"| {crate['name']} | {crate['version']} |", text)
                 if crate["source"] == "crates.io":
                     self.assertTrue(crate["checksum"], crate["name"])
-                if crate["role"] != "build" and not (crate["texts"] and crate["texts_cover_license"]):
+                if crate["role"] != "build" and not (
+                        (crate["texts"] or crate["texts_supplied"]) and crate["texts_cover_license"]):
                     self.assertTrue(crate["gaps"], crate["name"])
-                for gap in crate["gaps"]:
+                for gap in crate["gaps"] + crate["notes"]:
                     self.assertIn(gap, text)
             self.assertIn("Rust standard library", text)
             self.assertIn("not a notice file or legal clearance", text)
 
-    def test_known_gaps_are_reported(self):
-        for name in ("flatbuffers", "seahash", "psl", "regex-syntax"):
-            self.assertTrue(self.crates["blocking"][name]["gaps"], name)
-        self.assertTrue(self.crates["recall"]["psl"]["gaps"])
+    def test_settled_points_say_how_they_were_settled(self):
+        for artifact, name, words in (("blocking", "flatbuffers", "Apache-2.0 text added"),
+                                      ("blocking", "seahash", "MIT text added"),
+                                      ("blocking", "regex-syntax", "Unicode-DFS-2016 text included"),
+                                      ("blocking", "psl", "Public Suffix List"), ("recall", "psl", "Public Suffix List"),
+                                      ("recall", "sqlite3mc-src", "CC0-1.0 text added")):
+            with self.subTest(name=name):
+                crate = self.crates[artifact][name]
+                self.assertIn(words, " ".join(crate["notes"]))
+                self.assertTrue(crate["texts_cover_license"])
+                self.assertEqual(bool(crate["gaps"]), name == "sqlite3mc-src")
+
+    def test_a_new_version_reopens_a_settled_point(self):
+        for name in ("flatbuffers", "seahash", "regex-syntax"):
+            with self.subTest(name=name), patch.object(notices, "UPSTREAM", {}), patch.object(notices, "EXTRA_TERMS", {}):
+                package = notices.metadata("blocking")[name, self.crates["blocking"][name]["version"]]
+                crate = {**notices.inspect(package, {}), "role": "runtime", "features": []}
+                self.assertTrue(notices.gaps(crate, True))
+                self.assertEqual(notices.notes(crate), [])
 
     def test_reports_are_repeatable_and_hold_no_local_paths(self):
         tools = json.loads(self.files["base.json"])["toolchain"]
@@ -154,9 +170,15 @@ class ParsingTests(unittest.TestCase):
                                           b"person obtaining a copy of data files"), ["Unicode-3.0"])
         self.assertEqual(notices.identify(b"MIT OR Apache-2.0"), [])
 
+    def test_added_texts_are_the_licenses_they_claim_to_be(self):
+        for key, items in notices.UPSTREAM.items():
+            for license, (file, _) in items.items():
+                with self.subTest(key=key, license=license):
+                    self.assertIn(license, notices.identify((notices.LICENSES / file).read_bytes()))
+
     def test_new_native_code_becomes_a_gap(self):
         crate = {"name": "sqlite3mc-src", "version": "999.0.0", "role": "build", "license": "MIT", "links": None,
-                 "native_files": ["sqlite3.c"], "source": "crates.io", "features": []}
+                 "native_files": ["sqlite3.c"], "source": "crates.io", "features": [], "texts_undeclared": []}
         self.assertIn("Unreviewed native code", notices.gaps(crate, True)[0])
         known = {**crate, "name": "libsqlite3-sys", "version": "0.41.0", "features": ["in_gecko"]}
         self.assertEqual(notices.gaps(known, True), [])

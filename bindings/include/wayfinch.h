@@ -59,7 +59,8 @@ enum WayfinchOpenResult {
     WAYFINCH_ERROR = -1,
     WAYFINCH_OK = 0,
     WAYFINCH_MISSING = 1,
-    WAYFINCH_UNREADABLE = 2, /* Wrong key or invalid data. Never replace the file. */
+    WAYFINCH_UNREADABLE = 2, /* Wrong key, invalid data or only a leftover journal.
+                              * Never replace the files. */
     WAYFINCH_UNKNOWN_SCHEMA = 3,
     WAYFINCH_MISSING_KEY = 4
 };
@@ -83,7 +84,7 @@ void wayfinch_recall_close(WayfinchRecall *store);
  * A nonempty address must be an absolute HTTP(S) URL. It deletes that page and
  * all its fragment variants, with their visits, closed tabs and search text. The
  * path and query must match. Exactly "" deletes everything recorded.
- * Returns 0 on success, including no match or no recall.db, and -1 on error with
+ * Returns 0 on success, including no match or no saved files, and -1 on error with
  * nothing deleted. NULL, an invalid address, a profile without Recall enabled,
  * a missing or unreadable key and an unreadable index are errors. Never creates
  * or replaces recall.key or recall.db, changes the saved rules or starts

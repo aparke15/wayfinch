@@ -1,0 +1,1 @@
+Fixture for the blocking module, version 1.0.0. Not a library!

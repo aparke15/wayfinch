@@ -1,0 +1,154 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Prototype for assignment C2. Open this file in a browser. It is not part of the build. -->
+<html lang="en" data-palette="Saffron" data-mode="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Features · Prototype</title>
+  <link id="icon" rel="icon" type="image/svg+xml" href="../../../brand/06-Saffron/mark.svg">
+  <link rel="stylesheet" href="../../palettes.css">
+  <link rel="stylesheet" href="../../ui/modules.css">
+  <link rel="stylesheet" href="features.css">
+  <link rel="stylesheet" href="bench.css">
+  <script src="states.js" defer></script>
+  <script src="fixtures.js" defer></script>
+  <script src="host.js" defer></script>
+  <script src="page.js" defer></script>
+  <script src="bench.js" defer></script>
+</head>
+<body>
+  <aside id="bench" aria-label="Prototype controls">
+    <form>
+      <strong>Prototype</strong>
+      <label>Request blocking <select name="blocking"></select></label>
+      <label>Recall <select name="recall"></select></label>
+      <label>Palette <select name="palette"></select></label>
+      <label>Mode <select name="mode"><option>system<option>light<option>dark</select></label>
+      <label>Text <select name="text"><option>normal<option>long</select></label>
+      <label>Next result <select name="next"></select></label>
+      <button type="submit">Show</button>
+    </form>
+    <form id="events">
+      <label>Browser event <select name="event"></select></label>
+      <button type="submit">Make it happen</button>
+    </form>
+  </aside>
+  <main>
+    <header>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../../../brand/06-Saffron/lockup-dark.svg">
+        <img src="../../../brand/06-Saffron/lockup.svg" width="162" alt="Wayfinch">
+      </picture>
+      <div class="links">
+        <button id="settings" class="plain" type="button">Settings</button>
+        <button id="new-tab" class="secondary" type="button">New tab</button>
+      </div>
+    </header>
+    <div class="title">
+      <h1>Features</h1>
+      <span id="summary" aria-live="polite">Reading profile…</span>
+    </div>
+    <p class="intro">Wayfinch works with nothing installed. Tabs, search, private windows, site permissions and Brave Shields are built in. Everything below is optional.</p>
+    <ul class="steps">
+      <li><strong>Install</strong> <span>Gets the file if this device needs it and adds the feature to this profile. It stays off.</span></li>
+      <li><strong>Turn on</strong> <span>Starts it in this profile, including after a restart.</span></li>
+      <li><strong>Turn off</strong> <span>Stops it. Your data stays.</span></li>
+      <li><strong>Remove</strong> <span>Takes it off this profile. The shared file and your data are separate choices.</span></li>
+    </ul>
+    <div id="features" aria-busy="true">
+      <section id="blocking" aria-labelledby="blocking-name">
+        <div class="row">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 3 27 7v8c0 7-5.7 11.7-11 14C10.7 26.7 5 22 5 15V7Z"/><path d="M11 15.5h10"/>
+          </svg>
+          <div class="copy">
+            <h2 id="blocking-name" tabindex="-1">Request blocking</h2>
+            <p>Add your own network filters. Brave Shields is separate and works with or without this.</p>
+            <p class="status" role="status"></p>
+            <p class="detail"></p>
+            <div class="transfer" hidden>
+              <progress aria-label="Request blocking download"></progress>
+              <span class="amount"></span>
+              <button class="cancel secondary" type="button" aria-label="Cancel Request blocking download">Cancel</button>
+            </div>
+            <p class="notice" role="status"></p>
+            <p class="notice error" role="alert"></p>
+            <details class="facts">
+              <summary>What request blocking sees and keeps</summary>
+              <ul>
+                <li><strong>Sees</strong>
+                  <span>The address, type and method of each request it checks, and the site you’re on. It isn’t given page content and doesn’t run in private windows.</span></li>
+                <li><strong>Stores</strong>
+                  <span>Your filter list, as plain text in this profile. It’s saved when you turn this on. It keeps no log of requests.</span></li>
+                <li><strong>To stop</strong>
+                  <span>Choose Turn off. Shields settings don’t change.</span></li>
+              </ul>
+            </details>
+          </div>
+          <div class="actions"></div>
+        </div>
+        <div id="editor" class="details" hidden>
+          <label for="rules">Network filters</label>
+          <textarea id="rules" rows="4" maxlength="131072" spellcheck="false"
+                    placeholder="||ads.example^$script" aria-describedby="rules-hint"></textarea>
+          <p id="rules-hint">Enter one rule per line, up to 128 KiB. Reload open pages after turning this on.</p>
+        </div>
+        <details class="details facts storage">
+          <summary>Remove Request blocking or delete its data</summary>
+          <ul></ul>
+        </details>
+      </section>
+      <section id="recall" aria-labelledby="recall-name">
+        <div class="row">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="14" cy="14" r="10"/><path d="m21 21 7 7M9.5 12h9M9.5 16h6"/>
+          </svg>
+          <div class="copy">
+            <h2 id="recall-name" tabindex="-1">Recall</h2>
+            <p>Search pages saved on this device while you were recording. Turning on Recall never starts recording. You approve each session separately.</p>
+            <p class="status" role="status"></p>
+            <p class="detail"></p>
+            <div class="transfer" hidden>
+              <progress aria-label="Recall download"></progress>
+              <span class="amount"></span>
+              <button class="cancel secondary" type="button" aria-label="Cancel Recall download">Cancel</button>
+            </div>
+            <p class="notice" role="status"></p>
+            <p class="notice error" role="alert"></p>
+            <details class="facts">
+              <summary>What Recall sees and keeps</summary>
+              <ul>
+                <li><strong>Search sees</strong>
+                  <span>Only pages already saved in this profile’s index.</span></li>
+                <li><strong>Recording sees</strong>
+                  <span>The address, title, readable text and scroll position of pages you keep in front for 5 seconds. It skips private windows, form entries, pages with detected sign-in fields and the sites you list.</span></li>
+                <li><strong>Stores</strong>
+                  <span>No pages until you start recording. Then an encrypted index of pages and visit times, its key and your site lists. Windows protects the key and lists for your account.</span></li>
+                <li><strong>To stop</strong>
+                  <span>Stop recording leaves search on. Turn off ends both. Closing this profile’s last regular window also ends recording.</span></li>
+              </ul>
+            </details>
+          </div>
+          <div class="actions"></div>
+        </div>
+        <p id="recall-panels" class="details stand-in" hidden>Prototype note: Recall’s search and recording panels from today’s page go here, unchanged.</p>
+        <details class="details facts storage">
+          <summary>Remove Recall or delete its data</summary>
+          <ul></ul>
+        </details>
+      </section>
+    </div>
+    <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <h3 id="confirm-title"></h3>
+      <div id="confirm-text"></div>
+      <div class="buttons">
+        <button id="confirm-cancel" class="secondary" type="button" autofocus>Cancel</button>
+        <button id="confirm-go" type="button"></button>
+      </div>
+    </dialog>
+    <footer>Wayfinch downloads a feature only after you choose it. Features run with the browser’s own privileges.</footer>
+  </main>
+</body>
+</html>

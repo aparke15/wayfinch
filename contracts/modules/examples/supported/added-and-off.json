@@ -1,0 +1,79 @@
+{
+  "description": "This profile added request blocking and left it off.",
+  "release": {
+    "build": 12,
+    "modules": [
+      {
+        "target": "releases/12/blocking.dll",
+        "entry": {
+          "id": "blocking",
+          "version": "1.0.0",
+          "size": 63,
+          "sha256": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c",
+          "host": {
+            "min_build": 12,
+            "max_build": 12
+          },
+          "privileges": [
+            "network-filter"
+          ]
+        }
+      },
+      {
+        "target": "releases/12/recall.dll",
+        "entry": {
+          "id": "recall",
+          "version": "1.0.0",
+          "size": 61,
+          "sha256": "e39eebaab6a31104079686f3b65fbcdc17e1f128d02e54da7723a67251180b46",
+          "host": {
+            "min_build": 12,
+            "max_build": 12
+          },
+          "privileges": [
+            "page-read",
+            "profile-storage"
+          ]
+        }
+      }
+    ]
+  },
+  "files": [],
+  "shared": [
+    {
+      "path": "browser/wayfinch-modules/blocking.dll",
+      "size": 63,
+      "sha256": "4270c6a1b74bae8f3c5468c32d0a4ea36884c4cf598365da90e71c0dc3fd981c"
+    }
+  ],
+  "withdrawn": [],
+  "profile": {
+    "version": 1,
+    "installed": [
+      {
+        "id": "blocking",
+        "enabled": false
+      }
+    ]
+  },
+  "pauses": null,
+  "expect": {
+    "refused": [],
+    "modules": {
+      "blocking": {
+        "profile": "off",
+        "pause": null,
+        "file": "ready",
+        "supply": "download",
+        "start": false
+      },
+      "recall": {
+        "profile": "absent",
+        "pause": null,
+        "file": "none",
+        "supply": "download",
+        "start": false
+      }
+    }
+  }
+}

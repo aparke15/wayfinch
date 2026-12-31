@@ -72,32 +72,46 @@ fn same_page(raw: &str, page: &Url) -> bool {
     raw.split('#').next() == Some(page.as_str())
 }
 
+/// Flush a deletion before reporting it, so the pages cannot return after a power
+/// loss. Ordinary captures skip the flush and can lose the last few instead.
+fn durably<T>(db: &mut Connection, work: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+    db.execute_batch("PRAGMA synchronous=FULL")?;
+    let result = work(db);
+    // Staying on FULL is safe, only slower.
+    let _ = db.execute_batch("PRAGMA synchronous=NORMAL");
+    result
+}
+
 /// Returns the number of removed addresses and the remaining text bytes.
 fn forget(db: &mut Connection, matches: impl Fn(&str) -> bool) -> Result<(usize, i64)> {
-    let tx = db.transaction()?;
-    let count = purge(&tx, matches)?;
-    let used = usage(&tx)?;
-    tx.commit()?;
-    Ok((count, used))
+    durably(db, |db| {
+        let tx = db.transaction()?;
+        let count = purge(&tx, matches)?;
+        let used = usage(&tx)?;
+        tx.commit()?;
+        Ok((count, used))
+    })
 }
 
 fn clear(db: &mut Connection) -> Result<()> {
-    let tx = db.transaction()?;
-    tx.execute_batch(
-        "DELETE FROM page_text; DELETE FROM words; DELETE FROM visits;
-        DELETE FROM pages; DELETE FROM closed_tabs;",
-    )?;
-    tx.commit()?;
-    Ok(())
+    durably(db, |db| {
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "DELETE FROM page_text; DELETE FROM words; DELETE FROM visits;
+            DELETE FROM pages; DELETE FROM closed_tabs;",
+        )?;
+        tx.commit()?;
+        Ok(())
+    })
 }
 
 impl Store {
     /// Delete one saved page with all its fragment variants, or everything for
     /// None, without rules or a recorder. Drop the profile's recorder first.
-    /// Never creates a key or file. A missing file has nothing to delete.
+    /// Never creates a key or file. With no file or journal, nothing needs deleting.
     pub fn forget(path: &Path, slot: &dyn KeySlot, page: Option<&str>) -> Result<()> {
         let page = page.map(page_url).transpose()?;
-        if !path.try_exists()? {
+        if !Self::exists(path)? {
             return Ok(());
         }
         let key = slot.load()?.ok_or(Error::MissingKey)?;
@@ -105,8 +119,6 @@ impl Store {
         // key could otherwise act on a journal left behind by a crash.
         drop(Self::open_reader(path, &key)?);
         let mut store = Self::existing(path, &key, true)?;
-        // Deleted pages must not return after a power loss.
-        store.db.execute_batch("PRAGMA synchronous=FULL")?;
         match page {
             Some(page) => forget(&mut store.db, |raw| same_page(raw, &page)).map(drop),
             None => clear(&mut store.db),
@@ -167,10 +179,14 @@ impl Recorder {
 
     pub(super) fn apply_rules(&mut self, replacement: Option<Rules>) -> Result<usize> {
         let rules = replacement.as_ref().unwrap_or(&self.rules);
-        let tx = self.store.db.transaction()?;
-        let count = purge(&tx, |url| rules.check(url).is_err())?;
-        let used = Self::trim(&tx, usage(&tx)?, self.budget)?;
-        tx.commit()?;
+        let budget = self.budget;
+        let (count, used) = durably(&mut self.store.db, |db| {
+            let tx = db.transaction()?;
+            let count = purge(&tx, |url| rules.check(url).is_err())?;
+            let used = Self::trim(&tx, usage(&tx)?, budget)?;
+            tx.commit()?;
+            Ok((count, used))
+        })?;
         if let Some(next) = replacement {
             self.rules = next
         }

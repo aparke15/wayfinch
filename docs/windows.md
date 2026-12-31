@@ -30,7 +30,7 @@ Keep custom kit and profile paths short if you pin Wayfinch to the taskbar. Our 
 
 ### Quick setup and startup
 
-On a fresh profile, the first visible regular new tab offers **Quick setup** inline. Every step is optional.
+On a fresh profile, the first visible regular new tab offers **Quick setup** inline. Every step is optional. A longer flow with bookmark import is a [prototype](first-run.md).
 
 - **Appearance** sets the palette and color mode.
 - **Search engine** lists providers for regular windows. Select one and choose **Set as default** to save it. **Keep current** or **Esc** closes the list without a change. If the choice is managed or no other provider is available, setup says so. **More search settings** opens Browsing settings, which has the [private window choice](#private-windows) and a link to the full engine list.

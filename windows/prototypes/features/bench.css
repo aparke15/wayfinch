@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Prototype controls only. */
+#bench { padding: 10px 28px; border-bottom: 1px dashed var(--field); font-size: .8rem; }
+#bench form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+#bench form + form { margin-top: 8px; }
+#bench label { font-size: inherit; font-weight: 400; min-width: 0; }
+#bench select { max-width: 100%; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: 6px; padding: 4px; }
+#bench option { color: var(--ink); background: var(--paper); }
+#bench button { min-height: 32px; padding: .2rem .8rem; font-size: inherit; }
+.stand-in { padding: 14px; border: 1px dashed var(--field); border-radius: 10px; font-size: .87rem; }

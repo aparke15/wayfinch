@@ -68,7 +68,7 @@ SQLITE_PARTS = (
      "expression and license files leave them out"),
     ("ChaCha20 reference code", "/* libsodium reference implementation */", True,
      "Labelled as libsodium. The nearest notice puts D. J. Bernstein's original in the public domain. "
-     "No libsodium license text was found"),
+     "The source has no libsodium license text, so the kit notices add that project's own"),
     ("fastpbkdf2", "* fast-pbkdf2 - Optimal PBKDF2-HMAC calculation", True,
      "CC0-1.0 dedication. No full CC0 text in the crate"),
     ("ChaCha20 and Poly1305", "of the sqleet project (https://github.com/resilar/sqleet)", True,
@@ -95,10 +95,32 @@ NATIVE = {
     ("cc", "1.16.0"): ("not compiled", "Its C and C++ files only probe the installed compiler."),
     ("vcpkg", "0.2.15"): ("not compiled", "Its library files are test fixtures."),
 }
+# Texts a crate declares but leaves out, copied from their publishers. Each entry
+# is for one exact version: {declared id: (file in LICENSES, where it came from)}.
+LICENSES = ROOT / "windows" / "licenses"
+UPSTREAM = {
+    ("flatbuffers", "25.12.19"): {
+        "Apache-2.0": ("apache-2.0.txt", "The LICENSE file at the FlatBuffers commit that the crate records. It has no "
+                                         "copyright line. The crate's source files name Google Inc.")},
+    ("seahash", "4.1.0"): {
+        "MIT": ("seahash.txt", "The LICENSE file that SeaHash's repository gained in October 2023, after this version. "
+                               "It names no copyright holder.")},
+    ("sqlite3mc-src", SQLITE_VERSION): {
+        "Apache-2.0": ("apache-2.0.txt", "Standard text. Argon2 and BLAKE2 offer it as an alternative to CC0-1.0."),
+        "CC0-1.0": ("cc0-1.0.txt", "Standard text from Creative Commons."),
+        "Unlicense": ("unlicense.txt", "Standard text.")},
+}
+# License files that are in a crate, are printed in full and were read against
+# the crate's shorter declared expression.
+EXTRA_TERMS = {
+    ("regex-syntax", "0.8.12"): {
+        "Unicode-DFS-2016": "The crate's Unicode tables come with their own license file, which its declared expression "
+                            "leaves out."},
+}
 # Embedded third-party data that crate metadata does not describe.
 DATA = {
-    "psl": "Embeds rules generated from the Public Suffix List. The crate declares only its own license and "
-           "carries no notice for the list. Check the upstream list's terms.",
+    "psl": "Embeds rules generated from the Public Suffix List, which is under the Mozilla Public License 2.0. The crate "
+           "carries no notice for the list, so the kit notices add the list's own.",
 }
 
 
@@ -223,7 +245,9 @@ def inspect(package, checksums):
                 if ATTRIBUTION.search(comment):
                     attributions.setdefault(comment.strip(), relative)
     identified = {item for text in texts for item in text["identified"]}
-    satisfied, missing = coverage(package["license"], identified)
+    supplied = {license: {"file": file, "sha256": sha256((LICENSES / file).read_bytes()), "origin": origin}
+                for license, (file, origin) in UPSTREAM.get((name, version), {}).items() if license not in identified}
+    satisfied, missing = coverage(package["license"], identified | supplied.keys())
     kinds = {kind for target in package["targets"] for kind in target["kind"]}
     declared = set(re.findall(r"[^\s()/]+", package["license"] or ""))
     return {
@@ -233,6 +257,7 @@ def inspect(package, checksums):
         "checksum": checksums.get((name, version)), "links": package["links"],
         "proc_macro": "proc-macro" in kinds, "build_script": "custom-build" in kinds,
         "texts": texts, "texts_cover_license": satisfied, "texts_missing": missing,
+        "texts_supplied": supplied,
         "texts_undeclared": sorted(identified - declared), "native_files": native,
         "attributions": [{"text": text, "file": file} for text, file in sorted(attributions.items())],
     }
@@ -261,11 +286,10 @@ def gaps(crate, build_reviewed):
     elif shipped and not crate["texts_cover_license"]:
         state = "No license or notice file is in the crate" if not crate["texts"] else "Declared terms lack a text in the crate"
         found.append(f"{state}. Missing: {', '.join(crate['texts_missing'])}.")
-    if shipped and crate["texts_undeclared"]:
-        found.append("Its files also contain terms absent from the declared expression: "
-                     + ", ".join(crate["texts_undeclared"]) + ".")
-    if shipped and crate["name"] in DATA:
-        found.append(DATA[crate["name"]])
+    undeclared = [name for name in crate["texts_undeclared"]
+                  if name not in EXTRA_TERMS.get((crate["name"], crate["version"]), ())] if shipped else []
+    if undeclared:
+        found.append("Its files also contain terms absent from the declared expression: " + ", ".join(undeclared) + ".")
     if shipped and crate["source"] == "other":
         found.append("It comes from a source other than crates.io.")
     if crate["links"] or crate["native_files"]:
@@ -275,9 +299,21 @@ def gaps(crate, build_reviewed):
         elif crate["name"] == "libsqlite3-sys" and "in_gecko" not in crate["features"]:
             found.append("The reviewed in_gecko setting is off, so its own SQLite may be linked.")
         elif review[0] == "shipped":
-            found.append("Bundled native library. Review each component below." if crate.get("components") else
+            found.append("Bundled native library. The component notices come from reading this exact source, and that "
+                         "reading may have missed some." if crate.get("components") else
                          "Its C source changed since the recorded component review.")
     return found
+
+
+def notes(crate):
+    """List the points somebody already settled for this exact version, and how."""
+    if crate["role"] == "build":
+        return []
+    key = crate["name"], crate["version"]
+    return [f"{license} text added from windows/licenses/{text['file']}. {text['origin']}"
+            for license, text in crate["texts_supplied"].items()] + [
+        f"{license} text included. {EXTRA_TERMS[key][license]}" for license in crate["texts_undeclared"]
+        if license in EXTRA_TERMS.get(key, ())] + ([DATA[key[0]]] if key[0] in DATA else [])
 
 
 def inventory(artifact, checksums, build_reviewed, inspected):
@@ -302,7 +338,7 @@ def inventory(artifact, checksums, build_reviewed, inspected):
         if NATIVE.get(key, ("",))[0] == "shipped":
             crate["role"] = "native"
             crate["components"] = sqlite_parts(Path(manifests[key]["manifest_path"]).parent)
-        crate["gaps"] = gaps(crate, build_reviewed)
+        crate["gaps"], crate["notes"] = gaps(crate, build_reviewed), notes(crate)
         crates.append(crate)
     return {"artifact": artifact, "dll": DLLS[artifact], "features": list(ARTIFACTS[artifact][1:]),
             "crates": crates, "dev_only": [f"{name} {version}" for name, version in sorted(developer.keys() - built.keys())]}
@@ -358,6 +394,9 @@ def render(report, tools, lock):
         if tools["library_notice"] else "This toolchain has no `COPYRIGHT-library.html`. Install or obtain its notices."))
     lines.append("- **Microsoft C runtime**: Cargo cannot show which runtime files a release carries or their terms. "
                  "Check the final DLL imports and the installer.")
+    settled = [f"- **{crate['name']} {crate['version']}**: {note}" for crate in report["crates"] for note in crate["notes"]]
+    if settled:
+        lines += ["", "## Notices added or checked", "", "Each entry applies to this exact version.", "", *settled]
     lines += ["", "## Shipped Rust crates", "",
               "Cargo selects these for linking. The linker may discard unused code.", ""]
     lines += table(("Crate", "Version", "Declared license", "License or notice files"), crate_rows(roles["runtime"]))

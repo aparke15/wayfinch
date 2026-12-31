@@ -1,0 +1,1186 @@
+{
+  "schema": 1,
+  "beta_status": "proposed",
+  "engine": "Brave Core 1.104.24 on Chromium 160.0.8195.60",
+  "rows": [
+    {
+      "id": "product_id",
+      "group": "names",
+      "preview": "Wayfinch.Development",
+      "beta": "Wayfinch.Beta",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "release build",
+      "removed_by": "none",
+      "source": [
+        {
+          "file": "windows/setup/Contracts.cs",
+          "text": "Product = \"Wayfinch.Development\";"
+        },
+        {
+          "file": "windows/setup/Payload.cs",
+          "text": "Product = \"Wayfinch.Development\";"
+        },
+        {
+          "file": "windows/release_package.py",
+          "text": "PRODUCT = \"Wayfinch.Development\""
+        },
+        {
+          "file": "windows/distribute.py",
+          "text": "PRODUCT = \"Wayfinch.Development\""
+        }
+      ],
+      "note": "The product field in the signed package manifest. Setup refuses a package whose product differs."
+    },
+    {
+      "id": "display_name",
+      "group": "names",
+      "preview": "Wayfinch Development",
+      "beta": "Wayfinch Beta",
+      "brave": "Brave",
+      "brave_development": "Brave Development",
+      "separate": true,
+      "written_by": "release build",
+      "removed_by": "none",
+      "source": [
+        {
+          "file": "windows/setup/Contracts.cs",
+          "text": "DisplayName = \"Wayfinch Development\";"
+        },
+        {
+          "file": "windows/shell_identity.py",
+          "text": "DISPLAY_NAME = \"Wayfinch Development\""
+        },
+        {
+          "file": "windows/default_browser_identity.py",
+          "text": "DISPLAY_NAME = \"Wayfinch Development\""
+        },
+        {
+          "file": "windows/browser/distribution.cc",
+          "text": "kApplication[] = L\"Wayfinch Development\";"
+        },
+        {
+          "file": "windows/settings/index.html",
+          "text": "<strong>Wayfinch Development</strong>"
+        }
+      ],
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".base_app_name = L\"Brave\","
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".base_app_name = L\"Brave Development\","
+        }
+      ]
+    },
+    {
+      "id": "spoken_name",
+      "group": "names",
+      "preview": "Wayfinch",
+      "beta": "Wayfinch",
+      "brave": "Brave",
+      "brave_development": "Brave",
+      "separate": false,
+      "written_by": "release build",
+      "removed_by": "none",
+      "source": [
+        {
+          "file": "windows/product_strings.py",
+          "text": "u\"Brave\", u\"Wayfinch\""
+        }
+      ],
+      "note": "The name inside sentences, window titles and menus. The channel shows in About, Setup and Windows lists."
+    },
+    {
+      "id": "executable",
+      "group": "names",
+      "preview": "wayfinch.exe",
+      "beta": "wayfinch.exe",
+      "brave": "brave.exe",
+      "brave_development": "brave.exe",
+      "separate": false,
+      "written_by": "release build",
+      "removed_by": "Setup",
+      "source": [
+        {
+          "file": "windows/shell_identity.py",
+          "text": "EXECUTABLE = \"wayfinch.exe\""
+        },
+        {
+          "file": "windows/setup/Contracts.cs",
+          "text": "\"wayfinch.exe\""
+        },
+        {
+          "file": "windows/browser/distribution.cc",
+          "text": "L\"wayfinch.exe\""
+        }
+      ],
+      "engine": [
+        {
+          "file": "brave/app/brave_exe.ver",
+          "text": "ORIGINAL_FILENAME=brave.exe"
+        }
+      ],
+      "note": "Same file name, different folder. Never identify a channel by process name."
+    },
+    {
+      "id": "file_description",
+      "group": "names",
+      "preview": "Wayfinch",
+      "beta": "Wayfinch Beta",
+      "brave": "Brave Browser",
+      "brave_development": "Brave Browser Development",
+      "separate": true,
+      "written_by": "release build",
+      "removed_by": "none",
+      "source": [
+        {
+          "file": "windows/version_identity.py",
+          "text": "\"FileDescription\": (\"PRODUCT_FULLNAME\", \"Wayfinch\")"
+        }
+      ],
+      "note": "Task Manager and Open with show this."
+    },
+    {
+      "id": "version_product_name",
+      "group": "names",
+      "preview": "Wayfinch Development",
+      "beta": "Wayfinch Beta",
+      "brave": "Brave Browser",
+      "brave_development": "Brave Browser Development",
+      "separate": true,
+      "written_by": "release build",
+      "removed_by": "none",
+      "template": "{display_name}",
+      "source": [
+        {
+          "file": "windows/version_identity.py",
+          "text": "\"ProductName\": (\"PRODUCT_FULLNAME\", DISPLAY_NAME)"
+        }
+      ]
+    },
+    {
+      "id": "version_internal_name",
+      "group": "names",
+      "preview": "wayfinch_exe",
+      "beta": "wayfinch_exe",
+      "brave": "brave_exe",
+      "brave_development": "brave_exe",
+      "separate": false,
+      "written_by": "release build",
+      "removed_by": "none",
+      "source": [
+        {
+          "file": "windows/version_identity.py",
+          "text": "\"wayfinch_exe\""
+        }
+      ],
+      "engine": [
+        {
+          "file": "brave/app/brave_exe.ver",
+          "text": "INTERNAL_NAME=brave_exe"
+        }
+      ]
+    },
+    {
+      "id": "version_company_name",
+      "group": "names",
+      "preview": "Brave Software, Inc.",
+      "beta": null,
+      "brave": "Brave Software, Inc.",
+      "brave_development": "Brave Software, Inc.",
+      "separate": false,
+      "written_by": "release build",
+      "removed_by": "none",
+      "inherited": true,
+      "note": "Waits for E2. Use the publisher on the signing certificate and keep the upstream copyright line."
+    },
+    {
+      "id": "listed_publisher",
+      "group": "names",
+      "preview": "Wayfinch",
+      "beta": "Wayfinch",
+      "brave": null,
+      "brave_development": null,
+      "separate": false,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": ".Text(\"\", \"Publisher\", \"Wayfinch\")"
+        }
+      ],
+      "note": "Installed apps shows this. Change it if E2 selects a signer with another name."
+    },
+    {
+      "id": "ui_scheme",
+      "group": "names",
+      "preview": "brave://",
+      "beta": "wayfinch://",
+      "brave": "brave://",
+      "brave_development": "brave://",
+      "separate": false,
+      "written_by": "release build",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/components/constants/url_constants.h",
+          "text": "kBraveUIScheme[] = \"brave\""
+        }
+      ],
+      "note": "Display alias of chrome://, never registered with Windows. The beta keeps accepting typed brave:// and chrome:// addresses."
+    },
+    {
+      "id": "install_root",
+      "group": "install",
+      "preview": "%LOCALAPPDATA%\\Programs\\Wayfinch Development",
+      "beta": "%LOCALAPPDATA%\\Programs\\Wayfinch Beta",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "template": "%LOCALAPPDATA%\\Programs\\{display_name}",
+      "source": [
+        {
+          "file": "windows/setup/Program.cs",
+          "text": "Path.Combine(local, \"Programs\", InstallLayout.DisplayName)"
+        },
+        {
+          "file": "windows/browser/distribution.cc",
+          "text": "kFolder[] = L\"Wayfinch Development\";"
+        },
+        {
+          "file": "windows/distribute.py",
+          "text": "%LOCALAPPDATA%\\\\Programs\\\\Wayfinch Development\\\\"
+        }
+      ],
+      "note": "Holds Current, Previous, Next, Old, state.txt, setup.lock and WayfinchSetup.exe. The names inside stay the same."
+    },
+    {
+      "id": "setup_executable",
+      "group": "install",
+      "preview": "WayfinchSetup.exe",
+      "beta": "WayfinchSetup.exe",
+      "brave": null,
+      "brave_development": null,
+      "separate": false,
+      "written_by": "release build",
+      "removed_by": "Setup",
+      "source": [
+        {
+          "file": "windows/setup/Contracts.cs",
+          "text": "\"WayfinchSetup.exe\""
+        },
+        {
+          "file": "windows/distribute.py",
+          "text": "SETUP_NAME = \"WayfinchSetup.exe\""
+        }
+      ]
+    },
+    {
+      "id": "package_file",
+      "group": "install",
+      "preview": "Wayfinch.wfu",
+      "beta": "Wayfinch.wfu",
+      "brave": null,
+      "brave_development": null,
+      "separate": false,
+      "written_by": "release build",
+      "removed_by": "user",
+      "source": [
+        {
+          "file": "windows/distribute.py",
+          "text": "PACKAGE_NAME = \"Wayfinch.wfu\""
+        },
+        {
+          "file": "windows/setup/Program.cs",
+          "text": "PackageName = \"Wayfinch.wfu\""
+        }
+      ],
+      "note": "The signed product field decides the channel. The file name never does."
+    },
+    {
+      "id": "bundle_zip",
+      "group": "install",
+      "preview": "Wayfinch-Windows-x64.zip",
+      "beta": "Wayfinch-Beta-Windows-x64.zip",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "release build",
+      "removed_by": "user",
+      "source": [
+        {
+          "file": "windows/distribute.py",
+          "text": "ZIP_NAME = \"Wayfinch-Windows-x64.zip\""
+        }
+      ]
+    },
+    {
+      "id": "setup_app_user_model_id",
+      "group": "install",
+      "preview": "Wayfinch.Development.Setup",
+      "beta": "Wayfinch.Beta.Setup",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "template": "{product_id}.Setup",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "SetupAppId = InstallLayout.Product + \".Setup\";"
+        },
+        {
+          "file": "windows/setup/app.manifest",
+          "text": "name=\"Wayfinch.Development.Setup\""
+        }
+      ],
+      "note": "Also the assembly name in app.manifest."
+    },
+    {
+      "id": "setup_mutex",
+      "group": "install",
+      "preview": "Local\\Wayfinch.Development.Setup",
+      "beta": "Local\\Wayfinch.Beta.Setup",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "none",
+      "template": "Local\\{product_id}.Setup",
+      "source": [
+        {
+          "file": "windows/setup/Program.cs",
+          "text": "InstanceName = \"Local\\\\Wayfinch.Development.Setup\""
+        }
+      ]
+    },
+    {
+      "id": "setup_temp_prefix",
+      "group": "install",
+      "preview": "WayfinchSetup-",
+      "beta": "WayfinchBetaSetup-",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "source": [
+        {
+          "file": "windows/setup/Program.cs",
+          "text": "CopyPrefix = \"WayfinchSetup-\";"
+        }
+      ],
+      "note": "Setup clears folders with its own prefix, so one channel must not match the other's."
+    },
+    {
+      "id": "app_user_model_id",
+      "group": "windows",
+      "preview": "Wayfinch.Development",
+      "beta": "Wayfinch.Beta",
+      "brave": "Brave",
+      "brave_development": "BraveDevelopment",
+      "separate": true,
+      "written_by": "Setup and browser",
+      "removed_by": "Setup",
+      "template": "{product_id}",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "AppId = InstallLayout.Product;"
+        },
+        {
+          "file": "windows/shell_identity.py",
+          "text": "APP_ID = \"Wayfinch.Development\""
+        },
+        {
+          "file": "windows/default_browser_identity.py",
+          "text": "APP_ID = \"Wayfinch.Development\""
+        }
+      ],
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".base_app_id = L\"Brave\","
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".base_app_id = L\"BraveDevelopment\","
+        }
+      ],
+      "note": "The browser appends the user data and profile folder names for profiles other than the default one."
+    },
+    {
+      "id": "start_menu_shortcut",
+      "group": "windows",
+      "preview": "Wayfinch Development.lnk",
+      "beta": "Wayfinch Beta.lnk",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "template": "{display_name}.lnk",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "Path.Combine(directory, Name + \".lnk\")"
+        }
+      ],
+      "note": "The desktop shortcut has the same name."
+    },
+    {
+      "id": "manage_shortcut",
+      "group": "windows",
+      "preview": "Manage Wayfinch Development.lnk",
+      "beta": "Manage Wayfinch Beta.lnk",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "template": "Manage {display_name}.lnk",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "\"Manage \" + Name + \".lnk\""
+        }
+      ]
+    },
+    {
+      "id": "ownership_marker",
+      "group": "windows",
+      "preview": "WayfinchInstall = Wayfinch.Development|<install root>",
+      "beta": "WayfinchInstall = Wayfinch.Beta|<install root>",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "template": "WayfinchInstall = {product_id}|<install root>",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "Marker = \"WayfinchInstall\";"
+        },
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "InstallLayout.Product + \"|\" + RootPath(layout)"
+        },
+        {
+          "file": "windows/browser/distribution.cc",
+          "text": "kOwner[] = L\"Wayfinch.Development|\";"
+        }
+      ],
+      "note": "A value on each of the four owned keys: uninstall, client, ProgID and App Paths."
+    },
+    {
+      "id": "uninstall_key",
+      "group": "windows",
+      "preview": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Wayfinch.Development",
+      "beta": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Wayfinch.Beta",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup, last",
+      "template": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{product_id}",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "UninstallKey = Uninstalls + @\"\\\" + InstallLayout.Product;"
+        },
+        {
+          "file": "windows/browser/distribution.cc",
+          "text": "L\"Wayfinch.Development\";"
+        }
+      ]
+    },
+    {
+      "id": "registered_application",
+      "group": "windows",
+      "preview": "HKCU\\Software\\RegisteredApplications : Wayfinch Development",
+      "beta": "HKCU\\Software\\RegisteredApplications : Wayfinch Beta",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "template": "HKCU\\Software\\RegisteredApplications : {display_name}",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "new Entry(Registered, Name, ShellValue.Text(ClientKey + @\"\\Capabilities\"))"
+        }
+      ],
+      "note": "Also the name in the Default apps link."
+    },
+    {
+      "id": "client_key",
+      "group": "windows",
+      "preview": "HKCU\\Software\\Clients\\StartMenuInternet\\Wayfinch Development",
+      "beta": "HKCU\\Software\\Clients\\StartMenuInternet\\Wayfinch Beta",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "template": "HKCU\\Software\\Clients\\StartMenuInternet\\{display_name}",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "ClientKey = Clients + @\"\\\" + Name;"
+        },
+        {
+          "file": "windows/browser/distribution.cc",
+          "text": "L\"Software\\\\Clients\\\\StartMenuInternet\\\\Wayfinch Development\";"
+        }
+      ]
+    },
+    {
+      "id": "html_prog_id",
+      "group": "windows",
+      "preview": "WayfinchDevelopmentHTML",
+      "beta": "WayfinchBetaHTML",
+      "brave": "BraveHTML",
+      "brave_development": "BraveDevHTM",
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "ProgId = \"WayfinchDevelopmentHTML\";"
+        },
+        {
+          "file": "windows/default_browser_identity.py",
+          "text": "PROG_ID = \"WayfinchDevelopmentHTML\""
+        },
+        {
+          "file": "windows/browser/distribution.cc",
+          "text": "kProgId[] = L\"WayfinchDevelopmentHTML\";"
+        }
+      ],
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".browser_prog_id_prefix = L\"BraveHTML\","
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".browser_prog_id_prefix = L\"BraveDevHTM\","
+        }
+      ],
+      "note": "Handles http, https, .htm and .html. Also a value in the shared OpenWithProgids keys. At most 39 characters."
+    },
+    {
+      "id": "class_key",
+      "group": "windows",
+      "preview": "HKCU\\Software\\Classes\\WayfinchDevelopmentHTML",
+      "beta": "HKCU\\Software\\Classes\\WayfinchBetaHTML",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "template": "HKCU\\Software\\Classes\\{html_prog_id}",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "ClassKey = Classes + ProgId;"
+        }
+      ]
+    },
+    {
+      "id": "app_paths_key",
+      "group": "windows",
+      "preview": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\wayfinch.exe",
+      "beta": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\wayfinch-beta.exe",
+      "brave": null,
+      "brave_development": null,
+      "separate": true,
+      "written_by": "Setup",
+      "removed_by": "Setup",
+      "source": [
+        {
+          "file": "windows/setup/WindowsShell.cs",
+          "text": "AppPathKey = AppPaths + @\"\\wayfinch.exe\";"
+        }
+      ],
+      "note": "The beta key is an alias whose default value is the beta's wayfinch.exe. With the preview's name, either Setup would refuse to register beside the other."
+    },
+    {
+      "id": "user_data_dir",
+      "group": "engine",
+      "preview": "%LOCALAPPDATA%\\Wayfinch\\Development\\User Data",
+      "beta": "%LOCALAPPDATA%\\Wayfinch\\Beta\\User Data",
+      "brave": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data",
+      "brave_development": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser-Development\\User Data",
+      "separate": true,
+      "written_by": "browser",
+      "removed_by": "user",
+      "source": [
+        {
+          "file": "windows/profile_paths.py",
+          "text": "SUBDIRECTORY = r'L\"Wayfinch\\\\Development\"'"
+        },
+        {
+          "file": "windows/setup/SetupFormActions.cs",
+          "text": "@\"Wayfinch\\Development\\User Data\""
+        },
+        {
+          "file": "windows/distribute.py",
+          "text": "%LOCALAPPDATA%\\\\Wayfinch\\\\Development\\\\User Data"
+        }
+      ],
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": "kCompanyPathName[] = L\"BraveSoftware\";"
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": "kProductPathName[] = L\"Brave-Browser\";"
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": "kProductPathName[] = L\"Brave-Browser-Development\";"
+        }
+      ],
+      "note": "The roaming default uses the same subfolder. Crash dumps, the profile lock and the running-instance window all follow this folder."
+    },
+    {
+      "id": "profile_data_dir",
+      "group": "engine",
+      "preview": "<profile>\\Wayfinch",
+      "beta": "<profile>\\Wayfinch",
+      "brave": null,
+      "brave_development": null,
+      "separate": false,
+      "written_by": "browser",
+      "removed_by": "user",
+      "source": [
+        {
+          "file": "windows/browser/profile.cc",
+          "text": "AppendASCII(\"Wayfinch\")"
+        }
+      ],
+      "note": "Relative to the profile, so it is separate already."
+    },
+    {
+      "id": "engine_registry_key",
+      "group": "engine",
+      "preview": "HKCU\\Software\\BraveSoftware\\Brave-Browser-Development",
+      "beta": "HKCU\\Software\\Wayfinch\\Beta",
+      "brave": "HKCU\\Software\\BraveSoftware\\Brave-Browser",
+      "brave_development": "HKCU\\Software\\BraveSoftware\\Brave-Browser-Development",
+      "separate": true,
+      "written_by": "browser",
+      "removed_by": "user",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "chrome/browser/prefs/profile_pref_store_manager.cc",
+          "text": "install_static::GetRegistryPath()"
+        }
+      ],
+      "note": "Holds settings integrity values by profile folder name, startup beacons and blocklist state. The preview shares it with local Brave developer builds."
+    },
+    {
+      "id": "stability_key",
+      "group": "engine",
+      "preview": "HKCU\\Software\\Wayfinch\\Development\\StabilityMetrics",
+      "beta": "HKCU\\Software\\Wayfinch\\Beta\\StabilityMetrics",
+      "brave": "HKCU\\Software\\BraveSoftware\\Brave-Browser\\StabilityMetrics",
+      "brave_development": "HKCU\\Software\\BraveSoftware\\Brave-Browser-Development\\StabilityMetrics",
+      "separate": true,
+      "written_by": "browser",
+      "removed_by": "user",
+      "source": [
+        {
+          "file": "windows/stability_identity.py",
+          "text": "KEY = r'L\"Software\\\\Wayfinch\\\\Development\\\\StabilityMetrics\"'"
+        }
+      ],
+      "engine": [
+        {
+          "file": "chrome/browser/metrics/chrome_metrics_services_manager_client.cc",
+          "text": "install_static::GetRegistryPath().append(L\"\\\\StabilityMetrics\")"
+        }
+      ]
+    },
+    {
+      "id": "update_state_key",
+      "group": "engine",
+      "preview": "HKCU\\Software\\Brave-Browser-Development",
+      "beta": "HKCU\\Software\\Wayfinch\\Beta\\Update",
+      "brave": "HKCU\\Software\\BraveSoftware\\Update\\ClientState\\{AFE6A462-C574-4B8A-AF43-4CC60DF4563B}",
+      "brave_development": "HKCU\\Software\\Brave-Browser-Development",
+      "separate": true,
+      "written_by": "browser",
+      "removed_by": "user",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/install_modes.cc",
+          "text": "L\"Software\\\\BraveSoftware\\\\Update\\\\ClientState\\\\\""
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/install_modes.cc",
+          "text": "std::wstring(L\"Software\\\\\").append(kProductPathName)"
+        }
+      ],
+      "note": "The engine's Clients, ClientState and ClientStateMedium lookups. The beta must never read or write a Brave Update key. E1 decides what, if anything, lives here."
+    },
+    {
+      "id": "policy_key",
+      "group": "engine",
+      "preview": "Software\\Policies\\BraveSoftware\\Brave",
+      "beta": "Software\\Policies\\Wayfinch\\Beta",
+      "brave": "Software\\Policies\\BraveSoftware\\Brave",
+      "brave_development": "Software\\Policies\\BraveSoftware\\Brave",
+      "separate": true,
+      "written_by": "administrator",
+      "removed_by": "administrator",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/components/policy/tools/generate_policy_source.py",
+          "text": "SOFTWARE\\\\\\\\Policies\\\\\\\\BraveSoftware\\\\\\\\Brave"
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/user_data_dir.cc",
+          "text": "path->append(L\"Brave\");"
+        }
+      ],
+      "note": "Under HKLM and HKCU. Two separate engine lookups must agree. The preview obeys Brave's policies, including UserDataDir."
+    },
+    {
+      "id": "base_app_id",
+      "group": "engine",
+      "preview": "BraveDevelopment",
+      "beta": "WayfinchBeta",
+      "brave": "Brave",
+      "brave_development": "BraveDevelopment",
+      "separate": true,
+      "written_by": "browser",
+      "removed_by": "browser",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".base_app_id = L\"Brave\","
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".base_app_id = L\"BraveDevelopment\","
+        }
+      ],
+      "note": "Prefix for installed web apps' taskbar IDs and ProgIDs. The ProgID hash covers only the profile folder name and app, so sharing this prefix would make two channels collide."
+    },
+    {
+      "id": "web_app_publisher",
+      "group": "engine",
+      "preview": "BraveSoftware\\Brave-Browser-Development",
+      "beta": "Wayfinch Beta",
+      "brave": "BraveSoftware\\Brave-Browser",
+      "brave_development": "BraveSoftware\\Brave-Browser-Development",
+      "separate": true,
+      "written_by": "browser",
+      "removed_by": "browser",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "chrome/browser/web_applications/os_integration/web_app_uninstallation_via_os_settings_registration_win.cc",
+          "text": "product_name = install_static::GetChromeInstallSubDirectory();"
+        }
+      ],
+      "note": "Publisher that Installed apps shows for a web app. The key name is a hash of the full profile path, so it is separate already."
+    },
+    {
+      "id": "engine_html_prog_id",
+      "group": "engine",
+      "preview": "BraveDevHTM",
+      "beta": "WfBetaHTML",
+      "brave": "BraveHTML",
+      "brave_development": "BraveDevHTM",
+      "separate": true,
+      "written_by": "nobody",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".browser_prog_id_prefix = L\"BraveDevHTM\","
+        },
+        {
+          "file": "chrome/install_static/install_constants.h",
+          "text": "This prefix may be no more than 11"
+        }
+      ],
+      "note": "Reserved. The engine allows 11 characters, so html_prog_id does not fit. The default browser hooks use html_prog_id and never register this one."
+    },
+    {
+      "id": "engine_pdf_prog_id",
+      "group": "engine",
+      "preview": "BraveDevPDF",
+      "beta": "WfBetaPDF",
+      "brave": "BravePDF",
+      "brave_development": "BraveDevPDF",
+      "separate": true,
+      "written_by": "nobody",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".pdf_prog_id_prefix = L\"BravePDF\","
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".pdf_prog_id_prefix = L\"BraveDevPDF\","
+        }
+      ],
+      "note": "Reserved. Setup does not offer Wayfinch for PDF files."
+    },
+    {
+      "id": "direct_launch_scheme",
+      "group": "engine",
+      "preview": "brave-browser-development",
+      "beta": "",
+      "brave": "brave-browser",
+      "brave_development": "brave-browser-development",
+      "separate": true,
+      "written_by": "nobody",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".direct_launch_url_scheme = \"brave-browser\","
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".direct_launch_url_scheme = \"brave-browser-development\","
+        }
+      ],
+      "note": "Empty in the beta, which the engine's registration code accepts. Setup registers no custom scheme."
+    },
+    {
+      "id": "toast_activator_clsid",
+      "group": "engine",
+      "preview": "{EB41C6E8-BA35-4C06-96E8-6F30F18CA55C}",
+      "beta": "{5EB41288-93CA-445A-8FEE-C09482E10D48}",
+      "brave": "{06C9646D-2807-44C0-97D2-6DA0DB623DB4}",
+      "brave_development": "{EB41C6E8-BA35-4C06-96E8-6F30F18CA55C}",
+      "separate": true,
+      "written_by": "Setup, if B2 adds it",
+      "removed_by": "Setup",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".toast_activator_clsid = {0xeb41c6e8,"
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".toast_activator_clsid = {0x6c9646d,"
+        }
+      ],
+      "note": "Setup registers no notification server today. A beta that adds one uses this CLSID on the Start menu shortcut and under Software\\Classes\\CLSID, with the same marker."
+    },
+    {
+      "id": "elevator_clsid",
+      "group": "engine",
+      "preview": "{5693E62D-00D6-4421-AFE8-58F3C947436A}",
+      "beta": "{D7E5B9A7-8195-419D-B902-2096D2350EE3}",
+      "brave": "{576B31AF-6369-4B6B-8560-E4B203A97A8B}",
+      "brave_development": "{5693E62D-00D6-4421-AFE8-58F3C947436A}",
+      "separate": true,
+      "written_by": "nobody",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".elevator_clsid = {0x5693e62d,"
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".elevator_clsid = {0x576b31af,"
+        }
+      ],
+      "note": "Reserved so a per-user beta can never reach Brave's elevation service."
+    },
+    {
+      "id": "elevator_iid",
+      "group": "engine",
+      "preview": "{17239BF1-A1DC-4642-846C-1BAC85F96A10}",
+      "beta": "{325B033E-744D-40DD-A868-94C76BB4AF55}",
+      "brave": "{F396861E-0C8E-4C71-8256-2FAE6D759CE9}",
+      "brave_development": "{17239BF1-A1DC-4642-846C-1BAC85F96A10}",
+      "separate": true,
+      "written_by": "nobody",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".elevator_iid = {0x17239bf1,"
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".elevator_iid = {0xf396861e,"
+        }
+      ],
+      "note": "Reserved, as above."
+    },
+    {
+      "id": "engine_app_guid",
+      "group": "engine",
+      "preview": "",
+      "beta": "{99E1ED95-397C-463C-8AAB-22EE8D8FDAD6}",
+      "brave": "{AFE6A462-C574-4B8A-AF43-4CC60DF4563B}",
+      "brave_development": "",
+      "separate": true,
+      "written_by": "nobody",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": ".app_guid = L\"{AFE6A462-C574-4B8A-AF43-4CC60DF4563B}\""
+        }
+      ],
+      "note": "Reserved. Keeps the engine's updater code away from Brave's registration. It is not the Wayfinch update channel, which E1 defines."
+    },
+    {
+      "id": "active_setup_guid",
+      "group": "engine",
+      "preview": "{D6527C63-5CDD-4EF3-9299-1504E17CBD18}",
+      "beta": "{99E1ED95-397C-463C-8AAB-22EE8D8FDAD6}",
+      "brave": "{AFE6A462-C574-4B8A-AF43-4CC60DF4563B}",
+      "brave_development": "{D6527C63-5CDD-4EF3-9299-1504E17CBD18}",
+      "separate": true,
+      "written_by": "nobody",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": "L\"{D6527C63-5CDD-4EF3-9299-1504E17CBD18}\",  // Active Setup GUID."
+        }
+      ],
+      "note": "Used only by all-users installs, which the beta does not offer. Equal to engine_app_guid, as upstream does."
+    },
+    {
+      "id": "sandbox_sid_prefix",
+      "group": "engine",
+      "preview": "S-1-15-2-3251537155-1984446955-2931258699-841473695-1938553385-934012148-",
+      "beta": "S-1-15-2-2790914159-2878009739-2611121545-392511180-2840915418-780629190-",
+      "brave": "S-1-15-2-3251537155-1984446955-2931258699-841473695-1938553385-934012149-",
+      "brave_development": "S-1-15-2-3251537155-1984446955-2931258699-841473695-1938553385-934012148-",
+      "separate": true,
+      "written_by": "browser",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": "L\"934012148-\""
+        },
+        {
+          "file": "brave/chromium_src/chrome/install_static/chromium_install_modes.h",
+          "text": "L\"934012149-\""
+        }
+      ],
+      "note": "Six fixed random numbers. A7 should confirm the renderer sandbox with it."
+    },
+    {
+      "id": "event_log_source",
+      "group": "engine",
+      "preview": "Brave-Browser-Development",
+      "beta": "Wayfinch Beta",
+      "brave": "Brave-Browser",
+      "brave_development": "Brave-Browser-Development",
+      "separate": true,
+      "written_by": "browser",
+      "removed_by": "none",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "chrome/common/logging_chrome.cc",
+          "text": "install_static::InstallDetails::Get().install_full_name()"
+        }
+      ]
+    },
+    {
+      "id": "launch_at_sign_in",
+      "group": "engine",
+      "preview": "GoogleChromeAutoLaunch_<hash of the Default profile path>",
+      "beta": "GoogleChromeAutoLaunch_<hash of the Default profile path>",
+      "brave": "GoogleChromeAutoLaunch_<hash of the Default profile path>",
+      "brave_development": "GoogleChromeAutoLaunch_<hash of the Default profile path>",
+      "separate": false,
+      "written_by": "browser",
+      "removed_by": "Setup, in the beta",
+      "inherited": true,
+      "engine": [
+        {
+          "file": "chrome/installer/util/auto_launch_util.cc",
+          "text": "kAutolaunchKeyValue[] = L\"GoogleChromeAutoLaunch\";"
+        }
+      ],
+      "note": "A value under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. The hash separates channels. Today's Setup leaves it after uninstall. Beta Setup removes it only if its command starts this installation's wayfinch.exe."
+    }
+  ],
+  "places": [
+    "windows/browser/distribution.cc",
+    "windows/default_browser_identity.py",
+    "windows/distribute.py",
+    "windows/profile_paths.py",
+    "windows/release_package.py",
+    "windows/settings/index.html",
+    "windows/settings/settings.js",
+    "windows/setup/AssemblyInfo.cs",
+    "windows/setup/Contracts.cs",
+    "windows/setup/Payload.cs",
+    "windows/setup/Program.cs",
+    "windows/setup/SetupFormActions.cs",
+    "windows/setup/WindowsShell.cs",
+    "windows/setup/app.manifest",
+    "windows/shell_identity.py",
+    "windows/stability_identity.py"
+  ],
+  "preview_import": [
+    {
+      "id": "bookmarks",
+      "path": "<profile>\\Bookmarks",
+      "choice": "offer",
+      "preselected": true,
+      "how": "The engine's Chromium bookmark importer, into a new folder named Imported from Wayfinch Development."
+    },
+    {
+      "id": "appearance",
+      "path": "<profile>\\Wayfinch\\appearance.json; wayfinch.window_colors and wayfinch.show_features_button in <profile>\\Preferences",
+      "choice": "offer",
+      "preselected": true,
+      "how": "Load with the core's strict reader, then save through the beta's own setters. An unknown version or field skips the item."
+    },
+    {
+      "id": "blocking_rules",
+      "path": "<profile>\\Wayfinch\\blocking.txt",
+      "choice": "offer",
+      "preselected": false,
+      "how": "Apply the same text checks and 128 KiB limit as the editor. Write only if the beta profile has no list. Request blocking stays uninstalled and off."
+    },
+    {
+      "id": "history",
+      "path": "<profile>\\History",
+      "choice": "offer",
+      "preselected": false,
+      "how": "The engine's Chromium history importer. State that it merges and can't be undone as one step."
+    },
+    {
+      "id": "recall",
+      "path": "<profile>\\Wayfinch\\recall.db, recall.key and recall.rules",
+      "choice": "later",
+      "preselected": false,
+      "how": "Leave in place and say so. Same-account key protection makes a copy possible, but D6 and D8 must first settle recovery, deletion and a consent screen of its own."
+    },
+    {
+      "id": "passwords",
+      "path": "<profile>\\Login Data",
+      "choice": "never",
+      "preselected": false,
+      "how": "The key is random per user data folder. Link to the preview's own password export and warn that the file is readable text."
+    },
+    {
+      "id": "feature_choices",
+      "path": "<profile>\\Wayfinch\\modules.json",
+      "choice": "never",
+      "preselected": false,
+      "how": "Installing and turning on a feature are fresh choices in each channel."
+    },
+    {
+      "id": "search_engine",
+      "path": "<profile>\\Preferences and <profile>\\Web Data",
+      "choice": "never",
+      "preselected": false,
+      "how": "B3 and B5 own the choice screen. An import must not count as a recorded choice."
+    },
+    {
+      "id": "site_permissions",
+      "path": "<profile>\\Preferences",
+      "choice": "never",
+      "preselected": false,
+      "how": "Each site asks again."
+    },
+    {
+      "id": "cookies_and_sessions",
+      "path": "<profile>\\Network, <profile>\\Sessions and site storage",
+      "choice": "never",
+      "preselected": false,
+      "how": "Sign in again. Open tabs stay in the preview."
+    },
+    {
+      "id": "extensions_and_payments",
+      "path": "<profile>\\Extensions and <profile>\\Web Data",
+      "choice": "never",
+      "preselected": false,
+      "how": "The engine importer can offer these. Turn both off for this source."
+    },
+    {
+      "id": "settings",
+      "path": "<profile>\\Preferences, <profile>\\Secure Preferences and Local State",
+      "choice": "never",
+      "preselected": false,
+      "how": "Never copy these files. Integrity values depend on the engine registry key, and Local State holds the preview's own encryption key."
+    }
+  ],
+  "update_contract": [
+    {
+      "id": "product_id",
+      "have": "product in manifest.json",
+      "need": "Confirm that one product string identifies one channel, or name a separate channel field and how the two are checked together."
+    },
+    {
+      "id": "build_order",
+      "have": "build in manifest.json and high-water in state.txt",
+      "need": "Confirm that build numbers are ordered within one product. The preview's numbers never apply to the beta."
+    },
+    {
+      "id": "trusted_keys",
+      "have": "ReleaseKey compiled into Setup",
+      "need": "Name the key identifiers for each channel. Beta Setup must not contain the preview's development key, and the reverse."
+    },
+    {
+      "id": "feed_identity",
+      "have": null,
+      "need": "The channel name that signed feed metadata carries, checked against product_id before any download."
+    },
+    {
+      "id": "update_state",
+      "have": null,
+      "need": "Whether the client stores state in update_state_key, in the install folder or nowhere. It must not use the profile."
+    },
+    {
+      "id": "profile_floor",
+      "have": null,
+      "need": "The oldest browser version that may open a profile written by this release, if rollback needs one."
+    },
+    {
+      "id": "signer",
+      "have": null,
+      "need": "The publisher name from E2, for version_company_name and listed_publisher."
+    }
+  ]
+}

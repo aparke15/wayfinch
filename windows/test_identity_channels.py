@@ -24,6 +24,8 @@ ENGINE = os.environ.get("WAYFINCH_ENGINE_SRC")
 # Every spelling of the preview's channel name in Python, C#, C++, HTML and JS.
 CHANNEL = re.compile(r"Wayfinch[ .]?Development|Wayfinch\\{1,2}Development")
 CODE = {".py", ".cs", ".cc", ".h", ".gn", ".gni", ".js", ".html", ".css", ".manifest", ".cmd"}
+# Folders that hold test tools and design prototypes. None of them ship.
+UNSHIPPED = {"tests", "lab", "bench", "daily-use", "prototypes"}
 GUID = re.compile(r"\{[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}\}")
 
 
@@ -124,7 +126,7 @@ class ChannelTableTests(unittest.TestCase):
         found = set()
         for path in WINDOWS.rglob("*"):
             relative = path.relative_to(WINDOWS)
-            if (path.suffix in CODE and "tests" not in relative.parts and not path.name.startswith("test")
+            if (path.suffix in CODE and not UNSHIPPED & set(relative.parts) and not path.name.startswith("test")
                     and path.name != "identity_channels.py"
                     and CHANNEL.search(path.read_text(encoding="utf-8"))):
                 found.add("windows/" + relative.as_posix())

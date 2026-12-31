@@ -49,8 +49,10 @@ A start applies the new lists to saved pages before it saves the lists. If it is
 
 - Trimming removes the oldest page text first and keeps the visits. The limit is not stored. Every start applies the default of 300 MiB before the host can choose another value.
 - Forgetting a page, forgetting a site, applying lists and clearing each happen completely or not at all.
-- Clearing leaves the key, the lists and an empty index. A damaged index can refuse to clear. The only way to remove it is then to delete the files.
+- Clearing leaves the key, the lists and an empty index. A damaged index can refuse to clear. The only way to remove it is then to delete the files. The proposed [Delete Recall data](recall-controls.md#what-stays-on-this-pc) action would cover this. It should also consider `.tmp` leftovers, which its file names do not match.
 - An encrypted journal can hold deleted pages until the next merge. Deletion says nothing about backups or physical media.
+
+**Age limit and a wrong clock (recommendation).** The [proposed age limit](recall-controls.md) deletes by date, so a PC clock set far ahead could remove everything. Store the time of the last age check. If the clock has moved more than 30 days past it, or behind it, delete nothing and ask first. Someone returning after a long break sees one extra question, which is cheaper than losing history. This is not implemented.
 
 ## How this is tested
 

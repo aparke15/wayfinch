@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Additions to windows/ui/modules.css for the new states. Prototype controls
+   are in bench.css and do not belong in the product. */
+
+/* Drawn with borders, which contrast themes keep. Text always says the same. */
+.status[data-state]::before {
+  content: ""; display: inline-block; box-sizing: border-box; width: 10px; height: 10px;
+  margin-inline-end: 7px; border: 2px solid currentColor; border-radius: 50%;
+}
+.status[data-state="available"]::before { border-style: dotted; }
+.status[data-state="active"]::before { border-width: 5px; }
+.status[data-state="paused"]::before { border-width: 0 3px; border-radius: 0; }
+.status[data-state="unavailable"]::before { height: 0; border-width: 1px 0; border-radius: 0; vertical-align: middle; }
+.status[data-state="failed"]::before {
+  content: "!"; width: 16px; height: 16px; font: 700 11px/12px system-ui, sans-serif; text-align: center;
+}
+.status[data-state="active"] { color: light-dark(#246141, #87dbad); }
+.status:is([data-state="failed"], [data-state="paused"]) { color: var(--ink); }
+
+/* Live regions stay in the page while empty, so changes are announced. */
+:is(.detail, .notice):empty { margin: 0; padding: 0; border: 0; }
+.copy .detail { margin-top: 2px; font-size: .9rem; }
+.copy .notice:not(:empty) { padding: 10px 14px; background: var(--soft); border: 1px solid var(--edge); border-radius: 10px; color: var(--ink); font-size: .9rem; }
+.copy .notice.error:not(:empty) { border-color: var(--field); }
+
+.transfer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; font-size: .85rem; color: var(--muted); }
+.transfer progress { flex: 1 1 180px; min-width: 0; height: 12px; accent-color: var(--wing); }
+.transfer .amount { font-variant-numeric: tabular-nums; }
+.transfer .cancel { color: var(--ink); min-height: 36px; padding: .35rem .9rem; font-size: .85rem; }
+
+/* Last in each card, so the usual action always comes first. */
+.details.storage { margin-top: 12px; }
+/* What is removed, what is there now, and the action for that one thing. */
+.storage ul { grid-template-columns: max-content minmax(0, 1fr) fit-content(220px); align-items: center; gap: 0 16px; }
+.storage li { align-items: center; padding: 10px 0; }
+.storage li + li { border-top: 1px solid var(--edge); }
+.storage button { min-height: 36px; padding: .35rem .8rem; font-size: .85rem; }
+
+.copy, .actions { min-width: 0; }
+.actions:empty { display: none; }
+.actions { max-width: 200px; }
+button[aria-disabled="true"] { cursor: default; opacity: .55; }
+button { overflow-wrap: anywhere; }
+h2:focus-visible { border-radius: 4px; }
+#confirm-text > * + * { margin-top: 10px; }
+#confirm .buttons { flex-wrap: wrap; }
+
+@media (max-width: 800px) {
+  .storage ul { grid-template-columns: max-content 1fr; }
+  .storage li button { grid-column: 2; justify-self: start; margin-top: 6px; }
+}
+@media (max-width: 590px) {
+  .actions { flex-wrap: wrap; max-width: none; margin-inline-start: 52px; }
+}
+@media (max-width: 420px) {
+  .actions { margin-inline-start: 0; }
+  .storage ul { grid-template-columns: 1fr; }
+  .storage li button { grid-column: 1; }
+}
+/* SVG strokes keep the palette ink in contrast themes unless told otherwise. */
+@media (forced-colors: active) {
+  section svg { stroke: CanvasText; background: Canvas; border: 1px solid CanvasText; }
+}

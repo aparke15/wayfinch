@@ -39,7 +39,7 @@ The [Windows host](windows.md) keeps search and recording separate. Turning on R
 - **Saved lists.** A successful start stores both lists in `recall.rules`, protected for the Windows account. They prefill the next review. If that file is unreadable, recording cannot start and search still works.
 - **Stopping.** Stop, disable, removal, closing the profile’s last regular window and profile teardown all end the session. Queued reports from it are discarded. Saved pages remain searchable whenever Recall is on.
 - **Reading.** The host reads the active tab of a focused normal window after five continuous seconds. It reads each document and address once per session. A reload counts as a new visit. Text that appears later at the same address is not added. See the [extraction checks](../windows/recall/README.md).
-- **Deleting.** The feature page can forget one result or clear the history. Both require a confirmation and stopped recording.
+- **Deleting.** The feature page can forget one result or clear the history. Both require a confirmation and stopped recording. See [what stays on the PC](recall-controls.md#what-stays-on-this-pc).
 - **Failures.** A failed index update stops recording and shows an error. No path replaces an unreadable key, list file or index. See [storage and recovery](recall-storage.md).
 
 Windows reports have no parent visit, and the host does not archive closed tabs. The stored foreground time ends when the page is read. Recency still affects ranking, but `long:` needs at least 60 seconds of recorded time and will miss pages that stayed open longer. The host uses the default text budget and has no control for changing it.

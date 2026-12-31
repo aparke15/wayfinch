@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Passkeys</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Passkeys</h1>
+<p id="result" role="status">Ready</p>
+<p>These passkeys belong only to this test page. Delete them from the device when you finish.</p>
+<label>Account <select id="who"><option>mara.fennel@garden.example<option>theo.quince@garden.example</select></label>
+<p><button id="create">Create a passkey</button> <button id="use">Use a passkey</button>
+  <button id="cancel">Start, then cancel from the page</button></p>
+<script>
+  const bytes = size => crypto.getRandomValues(new Uint8Array(size));
+  const text = buffer => btoa(String.fromCharCode(...new Uint8Array(buffer))).slice(0, 12);
+  on('#create', async () => {
+    const name = find('#who').value;
+    const credential = await navigator.credentials.create({publicKey: {
+      challenge: bytes(32), rp: {name: 'Garden', id: location.hostname},
+      user: {id: new TextEncoder().encode(name), name, displayName: name},
+      pubKeyCredParams: [{type: 'public-key', alg: -7}, {type: 'public-key', alg: -257}],
+      authenticatorSelection: {residentKey: 'required', userVerification: 'required'},
+    }});
+    return 'Created ' + text(credential.rawId) + ' for ' + name;
+  });
+  const use = signal => navigator.credentials.get({signal, publicKey: {
+    challenge: bytes(32), rpId: location.hostname, userVerification: 'required'}});
+  on('#use', async () => {
+    const credential = await use();
+    return 'Signed in as ' + new TextDecoder().decode(credential.response.userHandle);
+  });
+  on('#cancel', () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 1500);
+    return use(controller.signal);
+  });
+</script>
+</html>

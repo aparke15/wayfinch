@@ -234,4 +234,6 @@ Kits built before this default was added fail with type `Unsandboxed`. Prepare t
 
 Append `network` for an extended [startup check](#startup-connections). It uses separate profiles for regular and private windows and checks each on first launch and restart. Each sample lasts at least 75 seconds. The first regular launch waits up to 320 seconds in total for the Safe Browsing list request. The full browser suite uses shorter samples. Temporary logs are removed when the test finishes.
 
+The [daily-use pack](daily-use-tests.md) covers bookmarks, files, media, calls, permissions and sign-in with a local fixture site.
+
 To check a kit with any selection of packages, including a base-only build, run `node windows/test-browser.mjs target/wayfinch-kit/browser catalog`. This mode checks Quick setup, the offered packages, live status in Settings, [loaded DLL paths](../windows/test-modules.ps1) and request behavior without the sample fixture. It restarts after installation to verify that packages stay off until you turn them on and that Recall has created neither a key nor a database.

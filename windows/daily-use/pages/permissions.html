@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Permissions</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Permissions</h1>
+<p id="result" role="status">Ready</p>
+<p><button id="location">Location</button> <button id="notifications">Notifications</button>
+  <button id="camera">Camera</button> <button id="microphone">Microphone</button>
+  <button id="clipboard">Read clipboard</button></p>
+<p><button id="states">Show saved answers</button> <button id="notify">Send a notification</button></p>
+<script>
+  const capture = constraints => navigator.mediaDevices.getUserMedia(constraints).then(stream => {
+    const label = stream.getTracks()[0].label;
+    for (const track of stream.getTracks()) track.stop();
+    return 'Allowed: ' + label;
+  });
+  on('#location', () => new Promise((done, fail) => navigator.geolocation.getCurrentPosition(
+      ({coords}) => done('Allowed: ' + coords.latitude.toFixed(1) + ', ' + coords.longitude.toFixed(1)),
+      error => fail(Object.assign(new Error(error.message), {name: 'Location error ' + error.code})), {timeout: 15000})));
+  on('#notifications', async () => 'Answer: ' + await Notification.requestPermission());
+  on('#camera', () => capture({video: true}));
+  on('#microphone', () => capture({audio: true}));
+  on('#clipboard', async () => 'Allowed: read ' + (await navigator.clipboard.readText()).length + ' characters');
+  window.states = async () => Object.fromEntries(await Promise.all(
+      ['geolocation', 'notifications', 'camera', 'microphone', 'clipboard-read'].map(async name =>
+        [name, (await navigator.permissions.query({name})).state])));
+  on('#states', async () => Object.entries(await states()).map(item => item.join(': ')).join('\n'));
+  on('#notify', () => { new Notification('Garden', {body: 'The beans need water.'}); return 'Sent'; });
+</script>
+</html>

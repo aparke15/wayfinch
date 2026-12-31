@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Video calls</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Video calls</h1>
+<p id="result" role="status">Ready</p>
+<p><button id="join">Join with camera and microphone</button> <button id="audio">Join with microphone only</button>
+  <button id="share">Share a tab</button> <button id="mute">Mute</button> <button id="leave">Leave</button></p>
+<video id="self" muted autoplay playsinline></video> <video id="peer" autoplay playsinline></video>
+<p id="devices"></p>
+<script>
+  // Both ends of the call are in this page, so no media leaves the computer.
+  let stream;
+  window.peers = [];
+  async function connect(media) {
+    leave();
+    stream = media;
+    find('#self').srcObject = media;
+    const [from, to] = window.peers = [new RTCPeerConnection(), new RTCPeerConnection()];
+    from.onicecandidate = ({candidate}) => to.addIceCandidate(candidate);
+    to.onicecandidate = ({candidate}) => from.addIceCandidate(candidate);
+    to.ontrack = ({streams}) => { find('#peer').srcObject = streams[0]; };
+    for (const track of media.getTracks()) from.addTrack(track, media);
+    await from.setLocalDescription();
+    await to.setRemoteDescription(from.localDescription);
+    await to.setLocalDescription();
+    await from.setRemoteDescription(to.localDescription);
+    if (from.connectionState !== 'connected') {
+      await new Promise((done, fail) => {
+        from.onconnectionstatechange = () => {
+          if (from.connectionState === 'connected') done();
+          if (from.connectionState === 'failed') fail(new Error('The two ends could not connect'));
+        };
+      });
+    }
+    return 'In call: ' + media.getTracks().map(track => track.kind + ' from ' + track.label).join(', ');
+  }
+  function leave() {
+    for (const track of stream?.getTracks() ?? []) track.stop();
+    for (const peer of peers) peer.close();
+    find('#self').srcObject = find('#peer').srcObject = null;
+    stream = undefined;
+  }
+  on('#join', async () => connect(await navigator.mediaDevices.getUserMedia({audio: true, video: true})));
+  on('#audio', async () => connect(await navigator.mediaDevices.getUserMedia({audio: true})));
+  on('#share', async () => connect(await navigator.mediaDevices.getDisplayMedia({video: true, preferCurrentTab: false})));
+  on('#mute', () => {
+    const track = stream.getAudioTracks()[0];
+    track.enabled = !track.enabled;
+    return track.enabled ? 'Unmuted' : 'Muted';
+  });
+  on('#leave', () => { leave(); return 'Left the call'; });
+</script>
+</html>

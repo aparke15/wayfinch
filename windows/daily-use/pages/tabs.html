@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Tabs and shortcuts</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+<h1>Tabs and shortcuts</h1>
+<p id="result" role="status">Ready</p>
+<p><a id="same" href="/tabs.html?second">Open in this tab</a> · <a id="new" href="/tabs.html?new" target="_blank">Open in a new tab</a>
+  · <a id="redirect" href="/redirect">Follow a redirect</a></p>
+<label>Unsaved note <input id="note"></label>
+<label><input id="guard" type="checkbox"> Warn before leaving this page</label>
+<p>This page handles Ctrl+S itself. Shortcuts the page receives appear above.</p>
+<div style="height: 200vh"></div>
+<p id="bottom">Bottom of the page</p>
+<script>
+  document.title = 'Tabs ' + (location.search.slice(1) || 'first');
+  window.received = [];
+  addEventListener('keydown', event => {
+    if (!event.ctrlKey || event.key === 'Control') return;
+    received.push(event.key.toLowerCase());
+    if (event.key.toLowerCase() === 's') event.preventDefault();
+    // A page must not be able to hold on to these.
+    if (['t', 'w', 'n'].includes(event.key.toLowerCase())) event.preventDefault();
+    say('Page received Ctrl+' + event.key.toUpperCase());
+  });
+  addEventListener('beforeunload', event => { if (find('#guard').checked) event.preventDefault(); });
+</script>
+</html>

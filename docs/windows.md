@@ -83,7 +83,7 @@ Enter one network filter per line before turning it on. For example, `||ads.exam
 
 Wayfinch’s optional package uses Brave’s [adblock-rust](https://github.com/brave/adblock-rust) library with its own local rule list. Changing it leaves the shell’s Shields settings alone.
 
-The [request hook](../windows/browser/filter.cc) uses the browser’s top-frame origin. It checks eligible HTTP(S) subresources, subframes and each redirect they follow. Tests distinguish scripts, frames, beacons, link pings and fetch requests. It skips top-level documents, opaque or missing origins, WebSockets and private profiles. On an engine error the host passes the request along. A dedicated worker handles verdicts independently of Recall searches.
+The [request hook](../windows/browser/filter.cc) uses the browser’s top-frame origin. It checks eligible HTTP(S) subresources, subframes and each redirect they follow. Tests distinguish scripts, frames, beacons, link pings and fetch requests. It skips top-level documents, opaque or missing origins, WebSockets and private profiles. On an engine error the host passes the request along. A dedicated worker handles verdicts independently of Recall searches. See the [blocking scope](request-blocking.md).
 
 ### Recall
 

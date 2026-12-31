@@ -1,0 +1,596 @@
+{
+  "schema": 1,
+  "$comment": "fixtures.py builds and signs one valid release, then applies these changes. edit happens before signing, tamper and omit after it. In edit, null removes a value and @name is a key ID.",
+  "cases": {
+    "accept-update": {
+      "why": "A newer authorized release updates the browser and the one changed module.",
+      "expect_state": {"restore_floor": 10, "high_water": 11, "trusted": {"timestamp": {"version": 40}, "snapshot": 20, "targets": 10}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-core-only": {
+      "why": "A core-only installation needs no module.",
+      "client": {"modules": {}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {}}
+    },
+    "accept-first-install": {
+      "why": "A client with no history accepts the current release.",
+      "client": {"installed": 0, "high_water": 0, "high_mark": "", "restore_floor": 0, "profile_floor": 0, "trusted": {}, "modules": {}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {}}
+    },
+    "accept-unchanged-metadata": {
+      "why": "The same timestamp again is normal.",
+      "client": {"trusted": {"timestamp": {"version": 40, "sha256": "@timestamp"}, "snapshot": 20, "targets": 10}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-unknown-metadata-field": {
+      "why": "Clients ignore a new metadata field, as TUF does.",
+      "edit": {"targets": {"/wayfinch/later": 1}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-root-rotation": {
+      "why": "Old and new root keys approve a new set of root and targets keys.",
+      "roots": [{"keys": {"root": ["root-b", "root-c", "root-d"], "targets": ["targets-b"]}}],
+      "sign": {"targets": ["targets-b"]},
+      "expect_state": {"root_version": 2},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-several-roots": {
+      "why": "A client that missed a rotation follows each root in order.",
+      "roots": [{"edit": {"/expires": "2027-02-01T00:00:00Z"}, "keys": {"targets": ["targets-b"]}}, {"keys": {"targets": ["targets-c"]}}],
+      "sign": {"targets": ["targets-c"]},
+      "expect_state": {"root_version": 3},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-package-key-rotation": {
+      "why": "A new root adds a package key and removes the old one.",
+      "roots": [{"keys": {"package": ["package-b"]}}],
+      "sign": {"package": ["package-b"]},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-recovery-after-fast-forward": {
+      "why": "Replacing the online key clears counters that a stolen key pushed out of reach.",
+      "roots": [{"keys": {"snapshot": ["online-b"], "timestamp": ["online-b"]}}],
+      "sign": {"snapshot": ["online-b"], "timestamp": ["online-b"]},
+      "client": {"trusted": {"timestamp": {"version": 2000000000, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}, "snapshot": 2000000000, "targets": 2000000000}},
+      "expect_state": {"root_version": 2, "trusted": {"timestamp": {"version": 40}, "snapshot": 20, "targets": 10}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-file-without-online-metadata": {
+      "why": "A bundle someone chose needs no timestamp or snapshot.",
+      "trigger": "file",
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-file-during-rollout": {
+      "why": "Choosing a file is a decision to install, so a limited rollout does not hold it back.",
+      "trigger": "file",
+      "edit": {"targets": {"/wayfinch/rollout": 0}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-reinstall-after-going-back": {
+      "why": "Someone who went back can return to the newest accepted build on request.",
+      "trigger": "manual",
+      "client": {"high_water": 12, "high_mark": "@manifest"},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "accept-fix-after-pause": {
+      "why": "A pause through build 11 does not hold back the fixed build 12.",
+      "edit": {"timestamp": {"/wayfinch/paused_through": 11}},
+      "expect_state": {"paused_through": 11},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "module-unavailable": {
+      "why": "The release supports Recall but cannot supply the changed file. Recall pauses and the browser updates.",
+      "client": {"modules": {"blocking": "0000000000000000000000000000000000000000000000000000000000000000", "recall": "0000000000000000000000000000000000000000000000000000000000000000"}},
+      "edit": {"release": {"/modules/1/target": null}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "pause"}}
+    },
+    "module-unavailable-but-current": {
+      "why": "An unavailable download does not matter when the installed file still matches.",
+      "edit": {"release": {"/modules/1/target": null}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "module-unsupported": {
+      "why": "The new release dropped a module. It pauses and the browser updates.",
+      "edit": {"release": {"/modules/0": null}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-host-too-new": {
+      "why": "The module does not support this browser build.",
+      "edit": {"release": {"/modules/0/entry/host/max_build": 11, "/modules/0/entry/host/min_build": 11}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-entry-invalid": {
+      "why": "A malformed module entry pauses only that module.",
+      "edit": {"release": {"/modules/0/entry/size": 0}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-listed-twice": {
+      "why": "Two entries with one ID are ambiguous, so the module pauses.",
+      "client": {"modules": {"recall": "0000000000000000000000000000000000000000000000000000000000000000"}},
+      "edit": {"release": {"/modules/0/entry/id": "recall"}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"recall": "pause"}}
+    },
+    "module-damaged": {
+      "why": "A damaged module file pauses the module and never stops the browser.",
+      "tamper": {"blocking.dll": "flip"},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-missing-file": {
+      "why": "A module file is missing from the server.",
+      "omit": ["blocking.dll"],
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "module-pin-differs": {
+      "why": "The release and the signed target list disagree about a module.",
+      "edit": {"release": {"/modules/0/entry/sha256": "4444444444444444444444444444444444444444444444444444444444444444"}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "pause", "recall": "keep"}}
+    },
+    "none-already-installed": {
+      "why": "This build is already installed.",
+      "client": {"installed": 12, "high_water": 12, "high_mark": "@manifest"},
+      "expect": {"result": "none", "build": 12, "urgency": "security"}
+    },
+    "none-older-release": {
+      "why": "After a withdrawal the channel can offer an older build. A newer installation stays as it is.",
+      "client": {"installed": 13, "high_water": 13},
+      "expect": {"result": "none", "build": 12, "urgency": "security"}
+    },
+    "none-after-going-back": {
+      "why": "An automatic check does not undo a deliberate Go back.",
+      "client": {"high_water": 12, "high_mark": "@manifest"},
+      "expect": {"result": "none", "build": 12, "urgency": "security"}
+    },
+    "paused-build": {
+      "why": "An emergency pause stops an automatic update.",
+      "edit": {"timestamp": {"/wayfinch/paused_through": 12}},
+      "expect_state": {"paused_through": 12},
+      "expect": {"result": "paused", "build": 12, "urgency": "security"}
+    },
+    "paused-manual-check": {
+      "why": "A pause also applies when someone checks for updates.",
+      "trigger": "manual",
+      "edit": {"timestamp": {"/wayfinch/paused_through": 12}},
+      "expect": {"result": "paused", "build": 12, "urgency": "security"}
+    },
+    "paused-known-to-file-import": {
+      "why": "A pause this client has already seen applies to a chosen file.",
+      "trigger": "file",
+      "client": {"paused_through": 12},
+      "expect": {"result": "paused", "build": 12, "urgency": "security"}
+    },
+    "rollout-inside": {
+      "why": "Group 9 is inside a 10 percent rollout.",
+      "client": {"rollout_seed": "00000000000000000000000000000030"},
+      "edit": {"targets": {"/wayfinch/rollout": 10}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "rollout-outside": {
+      "why": "Group 10 is outside a 10 percent rollout.",
+      "client": {"rollout_seed": "00000000000000000000000000000006"},
+      "edit": {"targets": {"/wayfinch/rollout": 10}},
+      "expect": {"result": "waiting", "build": 12, "urgency": "security"}
+    },
+    "rollout-manual-check": {
+      "why": "Someone who checks for updates can get a release that is partly rolled out.",
+      "trigger": "manual",
+      "client": {"rollout_seed": "00000000000000000000000000000006"},
+      "edit": {"targets": {"/wayfinch/rollout": 10}},
+      "expect": {"result": "update", "build": 12, "urgency": "security", "modules": {"blocking": "update", "recall": "keep"}}
+    },
+    "rollout-not-started": {
+      "why": "At 0 percent nobody is offered the release, even on request.",
+      "trigger": "manual",
+      "edit": {"targets": {"/wayfinch/rollout": 0}},
+      "expect": {"result": "waiting", "build": 12, "urgency": "security"}
+    },
+    "refuse-root-one-signature": {
+      "why": "One of the three old root keys cannot replace the root alone.",
+      "roots": [{"keys": {"root": ["root-a", "root-d", "root-e"]}, "sign": ["root-a", "root-d", "root-e"]}],
+      "expect": {"result": "refused", "code": "root-signature"}
+    },
+    "refuse-root-new-keys-absent": {
+      "why": "The new root keys must sign too.",
+      "roots": [{"keys": {"root": ["root-d", "root-e", "root-f"]}, "sign": ["root-a", "root-b"]}],
+      "expect": {"result": "refused", "code": "root-signature"}
+    },
+    "refuse-root-skipped-version": {
+      "why": "A root file must be exactly one version newer.",
+      "roots": [{"edit": {"/version": 3}}],
+      "expect": {"result": "refused", "code": "root-version"}
+    },
+    "refuse-root-expired": {
+      "why": "The newest root has expired.",
+      "roots": [{"edit": {"/expires": "2027-03-01T12:00:00Z"}}],
+      "expect": {"result": "refused", "code": "root-expired"}
+    },
+    "refuse-root-other-product": {
+      "why": "A root for another product cannot take over this client.",
+      "roots": [{"edit": {"/wayfinch/product": "Wayfinch.Development"}}],
+      "expect": {"result": "refused", "code": "root-channel"}
+    },
+    "refuse-root-wrong-key-id": {
+      "why": "A key is filed under another ID.",
+      "roots": [{"edit": {"/wayfinch/package_keys/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {"keytype": "rsa", "scheme": "rsa-pkcs1v15-sha256", "keyval": {"public": "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n"}}}}],
+      "expect": {"result": "refused", "code": "root-invalid"}
+    },
+    "refuse-root-impossible-threshold": {
+      "why": "A role needs more signatures than it has keys.",
+      "roots": [{"edit": {"/roles/targets/threshold": 2}}],
+      "expect": {"result": "refused", "code": "root-invalid"}
+    },
+    "refuse-timestamp-development-key": {
+      "why": "A development key cannot authorize the beta channel.",
+      "sign": {"timestamp": ["development-online"]},
+      "expect": {"result": "refused", "code": "timestamp-signature"}
+    },
+    "refuse-timestamp-altered": {
+      "why": "Lifting a pause without the key breaks the signature.",
+      "edit": {"timestamp": {"/wayfinch/paused_through": 12}},
+      "tamper": {"timestamp.json": ["\"paused_through\":12", "\"paused_through\":0"]},
+      "expect": {"result": "refused", "code": "timestamp-signature"}
+    },
+    "refuse-timestamp-expired": {
+      "why": "An old copy of the feed is being replayed, or publishing has stopped.",
+      "now": "2027-03-07T00:00:00Z",
+      "expect": {"result": "refused", "code": "timestamp-expired"}
+    },
+    "refuse-timestamp-impossible-date": {
+      "why": "The expiry is not a real date.",
+      "edit": {"timestamp": {"/expires": "2027-02-30T00:00:00Z"}},
+      "expect": {"result": "refused", "code": "timestamp-invalid"}
+    },
+    "refuse-timestamp-older": {
+      "why": "The feed is older than one already seen.",
+      "client": {"trusted": {"timestamp": {"version": 41, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}, "snapshot": 20, "targets": 10}},
+      "expect": {"result": "refused", "code": "timestamp-rollback"}
+    },
+    "refuse-timestamp-lists-older-snapshot": {
+      "why": "A newer timestamp points to an older snapshot.",
+      "client": {"trusted": {"timestamp": {"version": 39, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}, "snapshot": 21, "targets": 10}},
+      "expect": {"result": "refused", "code": "timestamp-rollback"}
+    },
+    "refuse-timestamp-reused-version": {
+      "why": "Two different files share one version.",
+      "client": {"trusted": {"timestamp": {"version": 40, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}, "snapshot": 20, "targets": 10}},
+      "expect": {"result": "refused", "code": "timestamp-reused"}
+    },
+    "refuse-timestamp-missing": {
+      "why": "The feed cannot be read.",
+      "omit": ["timestamp.json"],
+      "expect": {"result": "refused", "code": "timestamp-missing"}
+    },
+    "refuse-timestamp-other-channel": {
+      "why": "The key is right and the channel is wrong.",
+      "edit": {"timestamp": {"/wayfinch/channel": "staging"}},
+      "expect": {"result": "refused", "code": "timestamp-channel"}
+    },
+    "refuse-timestamp-extra-spaces": {
+      "why": "Metadata has one accepted spelling.",
+      "tamper": {"timestamp.json": ["\"signed\":", "\"signed\": "]},
+      "expect": {"result": "refused", "code": "timestamp-invalid"}
+    },
+    "refuse-timestamp-revoked-key": {
+      "why": "A new root revoked the online key, which then signed again. The client keeps the new root.",
+      "roots": [{"keys": {"snapshot": ["online-b"], "timestamp": ["online-b"]}}],
+      "sign": {"snapshot": ["online-b"]},
+      "expect_state": {"root_version": 2, "trusted": {}},
+      "expect": {"result": "refused", "code": "timestamp-signature"}
+    },
+    "refuse-snapshot-incomplete-publication": {
+      "why": "The timestamp was published before its snapshot.",
+      "omit": ["20.snapshot.json"],
+      "expect": {"result": "refused", "code": "snapshot-missing"}
+    },
+    "refuse-snapshot-altered": {
+      "why": "The snapshot differs from the one listed.",
+      "tamper": {"20.snapshot.json": ["\"version\":20", "\"version\":21"]},
+      "expect": {"result": "refused", "code": "snapshot-mismatch"}
+    },
+    "refuse-snapshot-expired": {
+      "why": "The snapshot has expired.",
+      "edit": {"snapshot": {"/expires": "2027-02-28T00:00:00Z"}},
+      "expect": {"result": "refused", "code": "snapshot-expired"}
+    },
+    "refuse-snapshot-older-targets": {
+      "why": "The snapshot lists older targets than before.",
+      "client": {"trusted": {"timestamp": {"version": 39, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}, "snapshot": 19, "targets": 11}},
+      "expect": {"result": "refused", "code": "snapshot-rollback"}
+    },
+    "refuse-snapshot-other-channel": {
+      "why": "The snapshot is for another channel.",
+      "edit": {"snapshot": {"/wayfinch/channel": "staging"}},
+      "expect": {"result": "refused", "code": "snapshot-channel"}
+    },
+    "refuse-snapshot-signature": {
+      "why": "A targets key cannot sign the snapshot.",
+      "sign": {"snapshot": ["targets-a"]},
+      "expect": {"result": "refused", "code": "snapshot-signature"}
+    },
+    "refuse-snapshot-extra-role": {
+      "why": "This profile has no other targets files.",
+      "edit": {"snapshot": {"/meta/other.json": {"version": 1, "length": 1, "hashes": {"sha256": "0000000000000000000000000000000000000000000000000000000000000000"}}}},
+      "expect": {"result": "refused", "code": "snapshot-invalid"}
+    },
+    "refuse-targets-online-key": {
+      "why": "The online key cannot authorize a release.",
+      "sign": {"targets": ["online-a"]},
+      "expect": {"result": "refused", "code": "targets-signature"}
+    },
+    "refuse-targets-revoked-key": {
+      "why": "A new root revoked the targets key.",
+      "roots": [{"keys": {"targets": ["targets-b"]}}],
+      "expect": {"result": "refused", "code": "targets-signature"}
+    },
+    "refuse-targets-signed-twice": {
+      "why": "One key cannot be counted twice.",
+      "sign": {"targets": ["targets-a", "targets-a"]},
+      "expect": {"result": "refused", "code": "targets-invalid"}
+    },
+    "refuse-targets-expired": {
+      "why": "The release authorization has expired.",
+      "edit": {"targets": {"/expires": "2027-02-28T00:00:00Z"}},
+      "expect": {"result": "refused", "code": "targets-expired"}
+    },
+    "refuse-targets-missing": {
+      "why": "The targets file has not been published.",
+      "omit": ["10.targets.json"],
+      "expect": {"result": "refused", "code": "targets-missing"}
+    },
+    "refuse-targets-altered": {
+      "why": "The targets differ from those listed.",
+      "tamper": {"10.targets.json": ["\"rollout\":100", "\"rollout\":10"]},
+      "expect": {"result": "refused", "code": "targets-mismatch"}
+    },
+    "refuse-targets-delegation": {
+      "why": "This profile refuses delegations.",
+      "edit": {"targets": {"/delegations": {}}},
+      "expect": {"result": "refused", "code": "targets-invalid"}
+    },
+    "refuse-targets-other-channel": {
+      "why": "The targets are for another channel.",
+      "edit": {"targets": {"/wayfinch/channel": "staging"}},
+      "expect": {"result": "refused", "code": "targets-channel"}
+    },
+    "refuse-targets-unsafe-path": {
+      "why": "A path cannot leave the download folder.",
+      "edit": {"targets": {"/targets/releases~1..~1x": {"length": 1, "hashes": {"sha256": "0000000000000000000000000000000000000000000000000000000000000000"}}}},
+      "expect": {"result": "refused", "code": "targets-invalid"}
+    },
+    "refuse-targets-floor-above-release": {
+      "why": "The restore floor cannot be above the release on offer.",
+      "edit": {"targets": {"/wayfinch/restore_floor": 13}},
+      "expect": {"result": "refused", "code": "targets-invalid"}
+    },
+    "refuse-file-expired": {
+      "why": "A chosen bundle still needs a current targets file.",
+      "trigger": "file",
+      "now": "2027-05-01T00:00:00Z",
+      "expect": {"result": "refused", "code": "targets-expired"}
+    },
+    "refuse-file-older-than-feed": {
+      "why": "A chosen bundle is older than targets this client has seen.",
+      "trigger": "file",
+      "client": {"trusted": {"timestamp": {"version": 41, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}, "snapshot": 21, "targets": 11}},
+      "expect": {"result": "refused", "code": "targets-rollback"}
+    },
+    "refuse-release-altered": {
+      "why": "The release description was changed after approval.",
+      "tamper": {"release.json": ["\"build\": 12", "\"build\": 13"]},
+      "expect": {"result": "refused", "code": "release-mismatch"}
+    },
+    "refuse-release-missing": {
+      "why": "The release description is missing from the server.",
+      "omit": ["release.json"],
+      "expect": {"result": "refused", "code": "release-missing"}
+    },
+    "refuse-release-unlisted": {
+      "why": "The release on offer is not in the target list.",
+      "edit": {"targets": {"/wayfinch/releases": [{"schema": 1, "target": "releases/13/release.json"}]}},
+      "expect": {"result": "refused", "code": "release-unlisted"}
+    },
+    "refuse-release-newer-schema": {
+      "why": "This client cannot read the only description on offer.",
+      "edit": {"targets": {"/wayfinch/releases/0/schema": 2}},
+      "expect": {"result": "refused", "code": "release-schema"}
+    },
+    "refuse-release-unknown-field": {
+      "why": "Schema 1 has a closed list of fields.",
+      "edit": {"release": {"/force_restart": true}},
+      "expect": {"result": "refused", "code": "release-invalid"}
+    },
+    "refuse-release-zero-build": {
+      "why": "Build numbers start at 1.",
+      "edit": {"release": {"/build": 0}},
+      "expect": {"result": "refused", "code": "release-invalid"}
+    },
+    "refuse-release-bad-version": {
+      "why": "A version part cannot exceed 65535.",
+      "edit": {"release": {"/version": "0.2.0.70000"}},
+      "expect": {"result": "refused", "code": "release-invalid"}
+    },
+    "refuse-release-profile-floor-above-build": {
+      "why": "A release must be able to open its own profile.",
+      "edit": {"release": {"/profile_floor": 13}},
+      "expect": {"result": "refused", "code": "release-invalid"}
+    },
+    "refuse-release-development-product": {
+      "why": "A development release cannot enter the beta channel.",
+      "edit": {"release": {"/product": "Wayfinch.Development"}},
+      "expect": {"result": "refused", "code": "release-channel"}
+    },
+    "refuse-release-staging-channel": {
+      "why": "A staging release cannot enter the beta channel.",
+      "edit": {"release": {"/channel": "staging"}},
+      "expect": {"result": "refused", "code": "release-channel"}
+    },
+    "refuse-build-reused": {
+      "why": "A build number was used for two different packages.",
+      "client": {"installed": 12, "high_water": 12, "high_mark": "7777777777777777777777777777777777777777777777777777777777777777"},
+      "expect": {"result": "refused", "code": "build-reused"}
+    },
+    "refuse-package-unlisted": {
+      "why": "The package is not in the target list.",
+      "edit": {"targets": {"/targets/releases~112~1Wayfinch.wfu": null}},
+      "expect": {"result": "refused", "code": "package-unlisted"}
+    },
+    "refuse-package-missing": {
+      "why": "The package has not been uploaded.",
+      "omit": ["Wayfinch.wfu"],
+      "expect": {"result": "refused", "code": "package-missing"}
+    },
+    "refuse-package-damaged": {
+      "why": "The package was damaged or altered.",
+      "tamper": {"Wayfinch.wfu": "flip"},
+      "expect": {"result": "refused", "code": "package-mismatch"}
+    },
+    "refuse-package-hash-differs": {
+      "why": "The release description and target list disagree about the package.",
+      "edit": {"release": {"/package/sha256": "1111111111111111111111111111111111111111111111111111111111111111"}},
+      "expect": {"result": "refused", "code": "package-mismatch"}
+    },
+    "refuse-package-manifest-differs": {
+      "why": "The package holds a different manifest from the one described.",
+      "edit": {"release": {"/package/manifest_sha256": "2222222222222222222222222222222222222222222222222222222222222222"}},
+      "expect": {"result": "refused", "code": "package-mismatch"}
+    },
+    "refuse-package-development-key": {
+      "why": "A development package key is unknown to the beta channel.",
+      "sign": {"package": ["package-development"]},
+      "expect": {"result": "refused", "code": "package-key"}
+    },
+    "refuse-package-revoked-key": {
+      "why": "A new root removed the key that signed this package.",
+      "roots": [{"keys": {"package": ["package-b"]}}],
+      "expect": {"result": "refused", "code": "package-key"}
+    },
+    "refuse-package-false-signer": {
+      "why": "Naming a trusted package key does not make its signature valid.",
+      "sign": {"package": ["package-development"]},
+      "edit": {"release": {"/package/signed_by": "@package-a"}},
+      "expect": {"result": "refused", "code": "package-signature"}
+    },
+    "refuse-package-other-build": {
+      "why": "The package was signed as another build.",
+      "edit": {"manifest": {"/build": 13}},
+      "expect": {"result": "refused", "code": "package-identity"}
+    },
+    "refuse-package-other-product": {
+      "why": "The package was signed for another product.",
+      "edit": {"manifest": {"/product": "Wayfinch.Development"}},
+      "expect": {"result": "refused", "code": "package-identity"}
+    },
+    "restore-accept": {
+      "why": "The saved build is above both floors and its package key is trusted.",
+      "check": "restore",
+      "client": {"installed": 12, "high_water": 12, "high_mark": "@manifest", "restore_floor": 10},
+      "expect": {"result": "restore", "build": 11}
+    },
+    "restore-refuse-known-flaw": {
+      "why": "The saved build is below the security floor.",
+      "check": "restore",
+      "client": {"installed": 12, "high_water": 12, "high_mark": "@manifest", "restore_floor": 12},
+      "expect": {"result": "refused", "code": "restore-floor"}
+    },
+    "restore-refuse-newer-profile": {
+      "why": "The saved build may not read the profile the newer one used.",
+      "check": "restore",
+      "client": {"installed": 12, "high_water": 12, "high_mark": "@manifest", "restore_floor": 10, "profile_floor": 12},
+      "expect": {"result": "refused", "code": "restore-profile"}
+    },
+    "restore-refuse-revoked-key": {
+      "why": "The key that signed the saved build is no longer trusted.",
+      "check": "restore",
+      "client": {"installed": 12, "high_water": 12, "high_mark": "@manifest", "restore_floor": 10},
+      "previous": {"/package/signed_by": "@package-old"},
+      "expect": {"result": "refused", "code": "restore-key"}
+    },
+    "publish-accept": {
+      "why": "A complete beta release with separate keys.",
+      "check": "publication",
+      "other_keys": ["development-root", "package-development"],
+      "expect": {"result": "publishable", "build": 12}
+    },
+    "publish-accept-paused": {
+      "why": "A paused release still has to be complete.",
+      "check": "publication",
+      "edit": {"timestamp": {"/wayfinch/paused_through": 12}},
+      "expect": {"result": "publishable", "build": 12}
+    },
+    "publish-refuse-development-package-key": {
+      "why": "A development package key was added to the beta root.",
+      "check": "publication",
+      "other_keys": ["package-development"],
+      "roots": [{"keys": {"package": ["package-a", "package-development"]}}],
+      "expect": {"result": "refused", "code": "publish-foreign-key"}
+    },
+    "publish-refuse-development-role-key": {
+      "why": "A development key was given a beta role.",
+      "check": "publication",
+      "other_keys": ["development-online"],
+      "roots": [{"keys": {"timestamp": ["online-a", "development-online"]}}],
+      "expect": {"result": "refused", "code": "publish-foreign-key"}
+    },
+    "publish-refuse-shared-key": {
+      "why": "One key would both authorize releases and run online.",
+      "check": "publication",
+      "roots": [{"keys": {"targets": ["online-a"]}}],
+      "sign": {"targets": ["online-a"]},
+      "expect": {"result": "refused", "code": "publish-shared-key"}
+    },
+    "publish-refuse-weak-root": {
+      "why": "A public root needs two signatures.",
+      "check": "publication",
+      "roots": [{"edit": {"/roles/root/threshold": 1}}],
+      "expect": {"result": "refused", "code": "publish-threshold"}
+    },
+    "publish-refuse-long-timestamp": {
+      "why": "A timestamp that lasts too long would hide a blocked feed.",
+      "check": "publication",
+      "edit": {"timestamp": {"/expires": "2027-03-09T00:00:00Z"}},
+      "expect": {"result": "refused", "code": "publish-lifetime"}
+    },
+    "publish-refuse-no-publisher": {
+      "why": "A public release must name its publisher.",
+      "check": "publication",
+      "edit": {"release": {"/publisher": null}},
+      "expect": {"result": "refused", "code": "publish-publisher"}
+    },
+    "publish-refuse-lower-profile-floor": {
+      "why": "The profile floor never decreases.",
+      "check": "publication",
+      "edit": {"release": {"/profile_floor": 10}},
+      "expect": {"result": "refused", "code": "publish-profile-floor"}
+    },
+    "publish-refuse-damaged-module": {
+      "why": "Clients would pause this feature, so the server stops first.",
+      "check": "publication",
+      "tamper": {"recall.dll": "flip"},
+      "expect": {"result": "refused", "code": "module-mismatch"}
+    },
+    "publish-refuse-missing-module": {
+      "why": "A listed module file has not been uploaded.",
+      "check": "publication",
+      "omit": ["recall.dll"],
+      "expect": {"result": "refused", "code": "module-missing"}
+    },
+    "publish-refuse-duplicate-module": {
+      "why": "One module is listed twice.",
+      "check": "publication",
+      "edit": {"release": {"/modules/0/entry/id": "recall"}},
+      "expect": {"result": "refused", "code": "module-invalid"}
+    },
+    "publish-refuse-incompatible-module": {
+      "why": "A listed module cannot run on this build.",
+      "check": "publication",
+      "edit": {"release": {"/modules/0/entry/host/min_build": 13, "/modules/0/entry/host/max_build": 13}},
+      "expect": {"result": "refused", "code": "module-host"}
+    },
+    "publish-refuse-wrong-product": {
+      "why": "The product does not belong to this channel.",
+      "check": "publication",
+      "client": {"product": "Wayfinch.Other"},
+      "edit": {"root": {"/wayfinch/product": "Wayfinch.Other"}, "release": {"/product": "Wayfinch.Other"}, "manifest": {"/product": "Wayfinch.Other"}},
+      "expect": {"result": "refused", "code": "publish-channel"}
+    }
+  }
+}

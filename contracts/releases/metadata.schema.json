@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wayfinch profile of TUF 1.0 metadata",
+  "description": "Validate each file against the definition for its role. As in TUF, ignore unknown fields. Delegations are the exception and are refused.",
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "version": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "count": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "spec": {"type": "string", "pattern": "^1\\.0\\.[0-9]{1,4}$"},
+    "expires": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "channel": {"type": "string", "pattern": "^[a-z]{1,32}$"},
+    "target": {
+      "type": "string", "maxLength": 200,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+    },
+    "file": {
+      "type": "object",
+      "required": ["length", "hashes"],
+      "properties": {
+        "length": {"type": "integer", "minimum": 1, "maximum": 4294967296},
+        "hashes": {"type": "object", "required": ["sha256"], "properties": {"sha256": {"$ref": "#/$defs/sha256"}}}
+      }
+    },
+    "versionedFile": {
+      "type": "object",
+      "required": ["version", "length", "hashes"],
+      "properties": {
+        "version": {"$ref": "#/$defs/version"},
+        "length": {"type": "integer", "minimum": 1, "maximum": 524288},
+        "hashes": {"type": "object", "required": ["sha256"], "properties": {"sha256": {"$ref": "#/$defs/sha256"}}}
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signatures", "signed"],
+      "properties": {
+        "signatures": {
+          "type": "array", "minItems": 1, "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": ["keyid", "sig"],
+            "properties": {
+              "keyid": {"$ref": "#/$defs/sha256"},
+              "sig": {"type": "string", "pattern": "^(?:[0-9a-f]{2}){1,512}$"}
+            }
+          }
+        },
+        "signed": {"type": "object"}
+      }
+    },
+    "role": {
+      "type": "object",
+      "required": ["keyids", "threshold"],
+      "properties": {
+        "keyids": {"type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": {"$ref": "#/$defs/sha256"}},
+        "threshold": {"type": "integer", "minimum": 1, "maximum": 16}
+      }
+    },
+    "roleKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["keytype", "scheme", "keyval"],
+      "properties": {
+        "keytype": {"const": "ecdsa"},
+        "scheme": {"const": "ecdsa-sha2-nistp256"},
+        "keyval": {
+          "type": "object", "additionalProperties": false, "required": ["public"],
+          "properties": {"public": {"type": "string", "pattern": "^-----BEGIN PUBLIC KEY-----\\n[A-Za-z0-9+/]{64}\\n[A-Za-z0-9+/]{58}==\\n-----END PUBLIC KEY-----\\n$"}}
+        }
+      }
+    },
+    "packageKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["keytype", "scheme", "keyval"],
+      "properties": {
+        "keytype": {"const": "rsa"},
+        "scheme": {"const": "rsa-pkcs1v15-sha256"},
+        "keyval": {
+          "type": "object", "additionalProperties": false, "required": ["public"],
+          "properties": {"public": {"type": "string", "maxLength": 1024, "pattern": "^-----BEGIN PUBLIC KEY-----\\n(?:[A-Za-z0-9+/=]{1,64}\\n)+-----END PUBLIC KEY-----\\n$"}}
+        }
+      }
+    },
+    "root": {
+      "type": "object",
+      "required": ["_type", "spec_version", "version", "expires", "consistent_snapshot", "keys", "roles", "wayfinch"],
+      "properties": {
+        "_type": {"const": "root"},
+        "spec_version": {"$ref": "#/$defs/spec"},
+        "version": {"$ref": "#/$defs/version"},
+        "expires": {"$ref": "#/$defs/expires"},
+        "consistent_snapshot": {"const": true},
+        "keys": {"type": "object", "additionalProperties": {"$ref": "#/$defs/roleKey"}},
+        "roles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["root", "targets", "snapshot", "timestamp"],
+          "properties": {
+            "root": {"$ref": "#/$defs/role"},
+            "targets": {"$ref": "#/$defs/role"},
+            "snapshot": {"$ref": "#/$defs/role"},
+            "timestamp": {"$ref": "#/$defs/role"}
+          }
+        },
+        "wayfinch": {
+          "type": "object",
+          "required": ["channel", "product", "platform", "package_keys"],
+          "properties": {
+            "channel": {"$ref": "#/$defs/channel"},
+            "product": {"type": "string", "pattern": "^Wayfinch\\.[A-Z][A-Za-z]{0,31}$"},
+            "platform": {"const": "windows-x64"},
+            "package_keys": {"type": "object", "additionalProperties": {"$ref": "#/$defs/packageKey"}}
+          }
+        }
+      }
+    },
+    "timestamp": {
+      "type": "object",
+      "required": ["_type", "spec_version", "version", "expires", "meta", "wayfinch"],
+      "properties": {
+        "_type": {"const": "timestamp"},
+        "spec_version": {"$ref": "#/$defs/spec"},
+        "version": {"$ref": "#/$defs/version"},
+        "expires": {"$ref": "#/$defs/expires"},
+        "meta": {
+          "type": "object", "additionalProperties": false, "required": ["snapshot.json"],
+          "properties": {"snapshot.json": {"$ref": "#/$defs/versionedFile"}}
+        },
+        "wayfinch": {
+          "type": "object",
+          "required": ["channel", "paused_through"],
+          "properties": {
+            "channel": {"$ref": "#/$defs/channel"},
+            "paused_through": {"description": "Do not install any build up to and including this one. 0 pauses nothing.", "$ref": "#/$defs/count"}
+          }
+        }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "required": ["_type", "spec_version", "version", "expires", "meta", "wayfinch"],
+      "properties": {
+        "_type": {"const": "snapshot"},
+        "spec_version": {"$ref": "#/$defs/spec"},
+        "version": {"$ref": "#/$defs/version"},
+        "expires": {"$ref": "#/$defs/expires"},
+        "meta": {
+          "type": "object", "additionalProperties": false, "required": ["targets.json"],
+          "properties": {"targets.json": {"$ref": "#/$defs/versionedFile"}}
+        },
+        "wayfinch": {"type": "object", "required": ["channel"], "properties": {"channel": {"$ref": "#/$defs/channel"}}}
+      }
+    },
+    "targets": {
+      "type": "object",
+      "required": ["_type", "spec_version", "version", "expires", "targets", "wayfinch"],
+      "properties": {
+        "_type": {"const": "targets"},
+        "spec_version": {"$ref": "#/$defs/spec"},
+        "version": {"$ref": "#/$defs/version"},
+        "expires": {"$ref": "#/$defs/expires"},
+        "delegations": false,
+        "targets": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/target"},
+          "additionalProperties": {"$ref": "#/$defs/file"}
+        },
+        "wayfinch": {
+          "type": "object",
+          "required": ["channel", "releases", "rollout", "restore_floor"],
+          "properties": {
+            "channel": {"$ref": "#/$defs/channel"},
+            "releases": {
+              "description": "The release on offer, described once per supported release schema.",
+              "type": "array", "minItems": 1, "maxItems": 4,
+              "items": {
+                "type": "object",
+                "required": ["schema", "target"],
+                "properties": {"schema": {"$ref": "#/$defs/version"}, "target": {"$ref": "#/$defs/target"}}
+              }
+            },
+            "rollout": {"description": "Percentage of installations offered this release automatically.", "type": "integer", "minimum": 0, "maximum": 100},
+            "restore_floor": {"description": "Going back to a build below this one is refused.", "$ref": "#/$defs/count"}
+          }
+        }
+      }
+    }
+  }
+}

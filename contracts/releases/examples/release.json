@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "product": "Wayfinch.Beta",
+  "channel": "beta",
+  "platform": "windows-x64",
+  "build": 12,
+  "version": "0.2.0.12",
+  "profile_floor": 11,
+  "urgency": "security",
+  "publisher": "PLACEHOLDER publisher",
+  "package": {
+    "target": "releases/12/Wayfinch.wfu",
+    "size": 187654321,
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "manifest_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "signed_by": "3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "modules": [
+    {
+      "target": "releases/12/blocking.dll",
+      "entry": {
+        "id": "blocking",
+        "version": "1.1.0",
+        "size": 2345678,
+        "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "host": {"min_build": 12, "max_build": 12},
+        "privileges": ["network-filter"]
+      }
+    },
+    {
+      "target": "releases/12/recall.dll",
+      "entry": {
+        "id": "recall",
+        "version": "1.0.0",
+        "size": 3456789,
+        "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+        "host": {"min_build": 11, "max_build": 12},
+        "privileges": ["page-read", "profile-storage"]
+      }
+    }
+  ]
+}

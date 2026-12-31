@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-use super::{Consent, Error, KeySlot, Result, Rules, Skip, Store, search::words_of};
+use super::{
+    Consent, Error, KeySlot, Result, Rules, Skip, Store, report::next_visit, search::words_of,
+};
 use crate::web::{site, web_url};
 use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
@@ -78,6 +80,16 @@ impl Recorder {
 
     /// Recheck on every extraction, including a final read when leaving.
     pub fn capture(&mut self, page: Page<'_>, sample: Capture<'_>) -> Result<Outcome> {
+        self.record(page, sample, false)
+    }
+
+    /// With `fresh`, replace the sample's visit with an unused number.
+    pub(super) fn record(
+        &mut self,
+        page: Page<'_>,
+        mut sample: Capture<'_>,
+        fresh: bool,
+    ) -> Result<Outcome> {
         if page.private {
             return Ok(Outcome::Skipped(Skip::Private));
         }
@@ -103,6 +115,10 @@ impl Recorder {
         if sample.foreground_ms < 5000 {
             return Ok(Outcome::Skipped(Skip::TooBrief));
         }
+        let tx = self.store.db.transaction()?;
+        if fresh {
+            sample.visit = next_visit(&tx)?;
+        }
         if sample.visit <= 0
             || sample.from_visit == Some(sample.visit)
             || sample.time_ms < 0
@@ -112,7 +128,6 @@ impl Recorder {
         {
             return Err(Error::Visit);
         }
-        let tx = self.store.db.transaction()?;
         let id = visit(&tx, &url, &sample)?;
         let (outcome, delta) = index(&tx, id, &sample)?;
         let used = Self::trim(&tx, self.used + delta, self.budget)?;

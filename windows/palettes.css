@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* Values from brand/Colors.json. Each palette choice also uses its own set as a preview. */
+[data-palette="Saffron"] {
+  --head: light-dark(#28272b, #fff0c5);
+  --wing: light-dark(#f8b713, #f5b918);
+  --accent: light-dark(#f54823, #ff6b3f);
+  --detail: light-dark(#fff9e9, #2e2a27);
+  --ink: light-dark(#252327, #fffdf4);
+  --tint: light-dark(#fff6dd, #282420);
+}
+[data-palette="Harbor"] {
+  --head: light-dark(#053b46, #c7f7e9);
+  --wing: light-dark(#1dc1ab, #26cbb2);
+  --accent: light-dark(#ff762d, #ff8a48);
+  --detail: light-dark(#fff8e8, #053b46);
+  --ink: light-dark(#063a43, #fffcf4);
+  --tint: light-dark(#ebf9f5, #0b3541);
+}
+[data-palette="Bluejay"] {
+  --head: light-dark(#1e43bf, #bedcff);
+  --wing: light-dark(#45b9ff, #5389ff);
+  --accent: light-dark(#ff573d, #ff7658);
+  --detail: light-dark(#fffdf5, #122967);
+  --ink: light-dark(#132b73, #f4f8ff);
+  --tint: light-dark(#eaf4ff, #101f49);
+}
+[data-palette="Fern"] {
+  --head: light-dark(#174b38, #d3f0c4);
+  --wing: light-dark(#93c945, #82c556);
+  --accent: light-dark(#e84e29, #ff8257);
+  --detail: light-dark(#fffaeb, #173d2a);
+  --ink: light-dark(#163e30, #f7fff1);
+  --tint: light-dark(#f1f7e7, #132f25);
+}
+[data-palette="Bramble"] {
+  --head: light-dark(#531d4d, #f8cee6);
+  --wing: light-dark(#ef4978, #f75591);
+  --accent: light-dark(#ff8c2f, #ffb056);
+  --detail: light-dark(#fff4e8, #571b45);
+  --ink: light-dark(#471941, #fff5fb);
+  --tint: light-dark(#fdedf3, #38132d);
+}
+[data-palette="Iris"] {
+  --head: light-dark(#392584, #e1d9ff);
+  --wing: light-dark(#9375f5, #a286ff);
+  --accent: light-dark(#00a88b, #40e6bb);
+  --detail: light-dark(#fdf9ff, #33276b);
+  --ink: light-dark(#302061, #fafaff);
+  --tint: light-dark(#f3efff, #231b42);
+}
+[data-palette="Canyon"] {
+  --head: light-dark(#8a3225, #ffddc2);
+  --wing: light-dark(#f7834b, #f68655);
+  --accent: light-dark(#008887, #4de2cc);
+  --detail: light-dark(#fff5da, #69271f);
+  --ink: light-dark(#5b261e, #fff3e9);
+  --tint: light-dark(#fff0e4, #3d201e);
+}
+[data-palette="Graphite"] {
+  --head: light-dark(#202935, #e3eaf2);
+  --wing: light-dark(#8997a7, #8496ac);
+  --accent: light-dark(#285bff, #649aff);
+  --detail: light-dark(#ffffff, #182231);
+  --ink: light-dark(#1c2530, #f9fbff);
+  --tint: light-dark(#f2f4f7, #1c2430);
+}
+
+/* An SVG wordmark keeps its own ink when Windows replaces the page colors.
+   Keep only the artwork on its matching paper, including in a pinned mode. */
+@media (forced-colors: active) {
+  #lockup, header picture img {
+    forced-color-adjust: none;
+    background: var(--tint);
+    border-radius: 6px;
+    box-shadow: 0 0 0 6px var(--tint);
+  }
+}

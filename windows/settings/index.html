@@ -1,0 +1,398 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en" data-palette="Saffron" data-mode="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Settings</title>
+  <link id="icon" rel="icon" type="image/svg+xml" href="saffron/mark.svg">
+  <link rel="stylesheet" href="palettes.css">
+  <link rel="stylesheet" href="settings.css">
+  <script src="settings.js" defer></script>
+</head>
+<body>
+  <div id="rail">
+    <img id="lockup" src="saffron/lockup.svg" width="502" height="128" alt="Wayfinch">
+    <nav aria-label="Settings sections">
+      <a href="#appearance" aria-current="true">Appearance</a>
+      <a href="#toolbar">Tabs and toolbar</a>
+      <a href="#browsing">Browsing</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#features">Features</a>
+      <a href="#about">About</a>
+    </nav>
+  </div>
+
+  <main id="settings" aria-busy="true">
+    <header>
+      <h1>Settings</h1>
+      <button class="quiet" type="button" data-open="newtab">New tab</button>
+    </header>
+
+    <section id="appearance" aria-labelledby="appearance-title">
+      <h2 id="appearance-title">Appearance</h2>
+      <fieldset id="palettes" aria-describedby="appearance-note" disabled>
+        <legend>Palette</legend>
+        <div class="choices"></div>
+      </fieldset>
+      <fieldset id="modes" aria-describedby="appearance-note" disabled>
+        <legend>Light or dark</legend>
+        <div class="choices">
+          <label><input id="mode-system" type="radio" name="mode" value="system"><span>System</span></label>
+          <label><input id="mode-light" type="radio" name="mode" value="light"><span>Light</span></label>
+          <label><input id="mode-dark" type="radio" name="mode" value="dark"><span>Dark</span></label>
+        </div>
+      </fieldset>
+      <p id="appearance-note" class="note" hidden></p>
+      <label class="row">
+        <span class="copy">
+          <span id="windowColors-name" class="name">Color the tabs and toolbar</span>
+          <span id="windowColors-hint" class="hint">Match your palette and mode. Websites can follow the window’s light or dark mode.</span>
+          <span id="windowColors-note" class="note" hidden></span>
+        </span>
+        <input id="windowColors" type="checkbox" role="switch" aria-labelledby="windowColors-name"
+               aria-describedby="windowColors-hint windowColors-note" disabled>
+      </label>
+    </section>
+
+    <section id="toolbar" aria-labelledby="toolbar-title">
+      <h2 id="toolbar-title">Tabs and toolbar</h2>
+      <label id="verticalTabs-row" class="row">
+        <span class="copy">
+          <span id="verticalTabs-name" class="name">Vertical tabs</span>
+          <span id="verticalTabs-hint" class="hint">Show tabs down the side of the window.</span>
+          <span id="verticalTabs-note" class="note" hidden></span>
+        </span>
+        <input id="verticalTabs" type="checkbox" role="switch" aria-labelledby="verticalTabs-name"
+               aria-describedby="verticalTabs-hint verticalTabs-note" disabled>
+      </label>
+      <label class="row">
+        <span class="copy">
+          <span id="tabSearch-name" class="name">Tab search button</span>
+          <span id="tabSearch-note" class="note" hidden></span>
+        </span>
+        <input id="tabSearch" type="checkbox" role="switch" aria-labelledby="tabSearch-name"
+               aria-describedby="tabSearch-note" disabled>
+      </label>
+      <label class="row">
+        <span class="copy">
+          <span id="wideAddress-name" class="name">Use the full width for the address bar</span>
+          <span id="wideAddress-note" class="note" hidden></span>
+        </span>
+        <input id="wideAddress" type="checkbox" role="switch" aria-labelledby="wideAddress-name" aria-describedby="wideAddress-note" disabled>
+      </label>
+      <label class="row">
+        <span class="copy">
+          <span id="fullUrls-name" class="name">Always show full URLs</span>
+          <span id="fullUrls-hint" class="hint">Include parts that are usually hidden, such as www.</span>
+          <span id="fullUrls-note" class="note" hidden></span>
+        </span>
+        <input id="fullUrls" type="checkbox" role="switch" aria-labelledby="fullUrls-name"
+               aria-describedby="fullUrls-hint fullUrls-note" disabled>
+      </label>
+      <label class="row">
+        <span class="copy">
+          <span id="home-name" class="name">Home button</span>
+          <span id="home-note" class="note" hidden></span>
+        </span>
+        <input id="home" type="checkbox" role="switch" aria-labelledby="home-name" aria-describedby="home-note" disabled>
+      </label>
+      <label class="row">
+        <span class="copy">
+          <span id="bookmarkButton-name" class="name">Bookmark button</span>
+          <span id="bookmarkButton-note" class="note" hidden></span>
+        </span>
+        <input id="bookmarkButton" type="checkbox" role="switch" aria-labelledby="bookmarkButton-name" aria-describedby="bookmarkButton-note" disabled>
+      </label>
+      <label class="row">
+        <span class="copy">
+          <span id="featuresButton-name" class="name">Features shortcut</span>
+          <span id="featuresButton-hint" class="hint">Open your optional features with one click.</span>
+          <span id="featuresButton-note" class="note" hidden></span>
+        </span>
+        <input id="featuresButton" type="checkbox" role="switch" aria-labelledby="featuresButton-name"
+               aria-describedby="featuresButton-hint featuresButton-note" disabled>
+      </label>
+      <div class="row">
+        <div class="copy">
+          <label class="name" for="bookmarks">Bookmarks bar</label>
+          <span id="bookmarks-hint" class="hint">On new tabs only, the bar stays hidden until you save a bookmark, folder or tab group.</span>
+          <span id="bookmarks-note" class="note" hidden></span>
+        </div>
+        <select id="bookmarks" aria-describedby="bookmarks-hint bookmarks-note" disabled>
+          <option value="always">Always</option>
+          <option value="newtab">On new tabs only</option>
+          <option id="bookmarks-never" value="never">Never</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="copy">
+          <label class="name" for="sidebar">Sidebar</label>
+          <span id="sidebar-note" class="note" hidden></span>
+        </div>
+        <select id="sidebar" aria-describedby="sidebar-note" disabled>
+          <option value="always">Always</option>
+          <option value="hover">On hover</option>
+          <option value="never">Never</option>
+        </select>
+      </div>
+      <label class="row">
+        <span class="copy">
+          <span id="sidebarButton-name" class="name">Sidebar button</span>
+          <span id="sidebarButton-hint" class="hint">Show a toolbar shortcut when the sidebar is hidden or opens on hover.</span>
+          <span id="sidebarButton-note" class="note" hidden></span>
+        </span>
+        <input id="sidebarButton" type="checkbox" role="switch" aria-labelledby="sidebarButton-name"
+               aria-describedby="sidebarButton-hint sidebarButton-note" disabled>
+      </label>
+    </section>
+
+    <section id="browsing" aria-labelledby="browsing-title">
+      <h2 id="browsing-title" tabindex="-1">Browsing</h2>
+      <div class="row">
+        <div class="copy">
+          <label id="startup-name" class="name" for="startup">When Wayfinch starts</label>
+          <span id="startup-note" class="note" hidden></span>
+        </div>
+        <select id="startup" aria-describedby="startup-note" disabled>
+          <option value="newtab">Open a new tab</option>
+          <option value="restore">Restore your last tabs</option>
+          <option id="startup-custom" value="custom" hidden>Open specific pages</option>
+        </select>
+      </div>
+      <button class="row link" type="button" data-open="startup">
+        <span id="startup-link" class="copy name">Choose specific startup pages</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+      <div class="row">
+        <div class="copy">
+          <label class="name" for="searchEngine">Search engine</label>
+          <span id="searchEngine-hint" class="hint">For the address bar and new tabs in regular windows.</span>
+          <span id="searchEngine-note" class="note" hidden></span>
+        </div>
+        <select id="searchEngine" aria-describedby="searchEngine-hint searchEngine-note" disabled>
+          <option value="">Loading…</option>
+        </select>
+      </div>
+      <div id="search-actions" class="search-actions" hidden>
+        <span id="current-search" class="hint" role="status"></span>
+        <button id="cancel-search" class="quiet" type="button">Cancel</button>
+        <button id="apply-search" class="quiet apply" type="button">Set as default</button>
+      </div>
+      <div class="row">
+        <div class="copy">
+          <label class="name" for="privateSearchEngine">Search engine for private windows</label>
+          <span id="privateSearchEngine-hint" class="hint">Choose separately for private browsing.</span>
+          <span id="privateSearchEngine-note" class="note" hidden></span>
+        </div>
+        <select id="privateSearchEngine" aria-describedby="privateSearchEngine-hint privateSearchEngine-note" disabled>
+          <option value="">Loading…</option>
+        </select>
+      </div>
+      <div id="private-search-actions" class="search-actions" hidden>
+        <span id="current-private-search" class="hint" role="status"></span>
+        <button id="cancel-private-search" class="quiet" type="button">Cancel</button>
+        <button id="apply-private-search" class="quiet apply" type="button">Set for private windows</button>
+      </div>
+      <button id="private-search-more" class="row link" type="button" data-open="privateSearch" hidden>
+        <span class="copy name">More private search settings</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+      <button class="row link" type="button" data-open="search">
+        <span class="copy name">More search settings</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+      <label class="row">
+        <span class="copy">
+          <span id="askDownload-name" class="name">Ask where to save each download</span>
+          <span id="askDownload-note" class="note" hidden></span>
+        </span>
+        <input id="askDownload" type="checkbox" role="switch" aria-labelledby="askDownload-name"
+               aria-describedby="askDownload-note" disabled>
+      </label>
+      <button class="row link" type="button" data-open="downloads">
+        <span class="copy name">Download settings</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+    </section>
+
+    <section id="privacy" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy</h2>
+      <label class="row">
+        <span class="copy">
+          <span id="searchSuggestions-name" class="name">Search suggestions in the address bar</span>
+          <span id="searchSuggestions-hint" class="hint">In regular windows, send text to your search engine as you type. Local suggestions still work when this is off.</span>
+          <span id="searchSuggestions-note" class="note" hidden></span>
+        </span>
+        <input id="searchSuggestions" type="checkbox" role="switch" aria-labelledby="searchSuggestions-name"
+               aria-describedby="searchSuggestions-hint searchSuggestions-note" disabled>
+      </label>
+      <button class="row link" type="button" data-open="clearData">
+        <span class="copy name">Clear browsing data</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+      <div id="permissions" role="group" aria-labelledby="permissions-title" aria-describedby="permissions-hint" hidden>
+        <h3 id="permissions-title">Site permissions</h3>
+        <p class="hint" id="permissions-hint">Choose what sites can ask for. Individual site rules and browser policies can override these defaults.</p>
+        <div class="row" id="camera-row" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h10a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 16V8A1.5 1.5 0 0 1 3 6.5ZM14.5 10l7-4v12l-7-4"/></svg>
+          <div class="copy">
+            <label class="name" for="camera">Camera</label>
+            <span class="note" id="camera-note" hidden></span>
+          </div>
+          <select id="camera" aria-describedby="camera-note" disabled>
+            <option value="ask">Ask first</option>
+            <option value="block">Block</option>
+            <option id="camera-other" disabled hidden></option>
+          </select>
+        </div>
+        <div class="row" id="microphone-row" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6"/></svg>
+          <div class="copy">
+            <label class="name" for="microphone">Microphone</label>
+            <span class="note" id="microphone-note" hidden></span>
+          </div>
+          <select id="microphone" aria-describedby="microphone-note" disabled>
+            <option value="ask">Ask first</option>
+            <option value="block">Block</option>
+            <option id="microphone-other" disabled hidden></option>
+          </select>
+        </div>
+        <div class="row" id="location-row" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+          <div class="copy">
+            <label class="name" for="location">Location</label>
+            <span class="note" id="location-note" hidden></span>
+          </div>
+          <select id="location" aria-describedby="location-note" disabled>
+            <option value="ask">Ask first</option>
+            <option value="block">Block</option>
+            <option id="location-other" disabled hidden></option>
+          </select>
+        </div>
+        <div class="row" id="notifications-row" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 10a6.5 6.5 0 0 1 13 0c0 4 1 5 2 7H3.5c1-2 2-3 2-7ZM9.5 20a3 3 0 0 0 5 0M12 2v1.5"/></svg>
+          <div class="copy">
+            <label class="name" for="notifications">Notifications</label>
+            <span class="note" id="notifications-note" hidden></span>
+          </div>
+          <select id="notifications" aria-describedby="notifications-note" disabled>
+            <option value="ask">Ask first</option>
+            <option value="block">Block</option>
+            <option id="notifications-other" disabled hidden></option>
+          </select>
+        </div>
+        <div class="row" id="localNetwork-row" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15.5 15.5 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a4.5 4.5 0 0 1 6 0M12 20h.01"/></svg>
+          <div class="copy">
+            <label class="name" for="localNetwork">Local network</label>
+            <span class="hint" id="localNetwork-hint">Connect to devices on your network.</span>
+            <span class="note" id="localNetwork-note" hidden></span>
+          </div>
+          <select id="localNetwork" aria-describedby="localNetwork-hint localNetwork-note" disabled>
+            <option value="ask">Ask first</option>
+            <option value="block">Block</option>
+            <option id="localNetwork-other" disabled hidden></option>
+          </select>
+        </div>
+        <div class="row" id="loopback-row" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM12 17.5V21M8 21h8"/></svg>
+          <div class="copy">
+            <label class="name" for="loopback">Apps on this computer</label>
+            <span class="hint" id="loopback-hint">Connect to services running on this device.</span>
+            <span class="note" id="loopback-note" hidden></span>
+          </div>
+          <select id="loopback" aria-describedby="loopback-hint loopback-note" disabled>
+            <option value="ask">Ask first</option>
+            <option value="block">Block</option>
+            <option id="loopback-other" disabled hidden></option>
+          </select>
+        </div>
+      </div>
+      <button class="row link" type="button" data-open="permissions">
+        <span class="copy name">Site exceptions and more permissions</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+      <button class="row link" type="button" data-open="security">
+        <span class="copy name">Security</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+      <div id="collection" aria-labelledby="collection-title" role="group" hidden>
+        <h3 id="collection-title" tabindex="-1">Brave data collection</h3>
+        <p id="reporting" role="status" class="hint" hidden></p>
+        <div id="reporting-actions">
+          <button id="stop-analytics" class="quiet" type="button" aria-describedby="reporting" hidden>Turn off analytics</button>
+          <button id="stop-usage" class="quiet" type="button" aria-describedby="reporting" hidden>Turn off usage reporting</button>
+        </div>
+      </div>
+      <button class="row link" type="button" data-open="privacy">
+        <span class="copy name">More privacy settings</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+    </section>
+
+    <section id="features" aria-labelledby="features-title">
+      <h2 id="features-title">Features</h2>
+      <div class="row">
+        <p id="feature-summary" class="copy" role="status">Reading profile…</p>
+        <button class="quiet" type="button" data-open="features">Manage features</button>
+      </div>
+    </section>
+
+    <button id="advanced" class="row link" type="button" data-open="advanced">
+      <span class="copy name">Advanced browser settings</span>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+    </button>
+
+    <section id="about" aria-labelledby="about-title">
+      <h2 id="about-title" tabindex="-1">About Wayfinch</h2>
+      <div class="build">
+        <img id="about-mark" src="saffron/mark.svg" alt="" width="76" height="76">
+        <div class="copy">
+          <strong>Wayfinch Development</strong>
+          <p id="release-version" hidden></p>
+          <p class="hint">Windows x64 test build</p>
+          <p class="hint">This build is unsigned and has no automatic Wayfinch updates. Use test data.</p>
+        </div>
+      </div>
+      <div id="maintenance-row" class="row" hidden>
+        <div class="copy">
+          <span class="name">Installation and updates</span>
+          <span id="maintenance-hint" class="hint">In Wayfinch Setup, install a signed update file (.wfu) from this PC, or uninstall. Close Wayfinch before making changes.</span>
+        </div>
+        <button id="maintenance" class="quiet" type="button" data-open="maintenance"
+                aria-describedby="maintenance-hint">Manage installation</button>
+      </div>
+      <div id="defaultApps-row" class="row" hidden>
+        <div class="copy">
+          <span class="name">Default browser</span>
+          <span id="defaultApps-hint" class="hint">Choose your default browser in Windows. Wayfinch won’t change it for you.</span>
+        </div>
+        <button id="defaultApps" class="quiet" type="button" data-open="defaultApps"
+                aria-describedby="defaultApps-hint">Open Windows Settings</button>
+      </div>
+      <h3 id="engine-title">Browser engine</h3>
+      <table id="versions" aria-labelledby="engine-title">
+        <tbody>
+          <tr><th scope="row">Brave Core</th><td id="brave-version">—</td></tr>
+          <tr><th scope="row">Chromium</th><td id="chromium-version">—</td></tr>
+        </tbody>
+      </table>
+      <button class="row link" type="button" data-open="components">
+        <span class="copy">
+          <span class="name">Browser components</span>
+          <span class="hint">View engine data such as certificate and download protection lists. Brave updates these separately. They don’t update Wayfinch or the engine versions above.</span>
+        </span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+      <button id="credits" class="row link" type="button" data-open="credits" hidden>
+        <span class="copy name">Browser engine licenses</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+    </section>
+
+    <p id="message" role="alert"></p>
+  </main>
+</body>
+</html>

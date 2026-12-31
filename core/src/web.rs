@@ -25,6 +25,7 @@ pub(crate) fn web_url(input: &str) -> Option<Url> {
 }
 
 /// Canonicalize a bare hostname without accepting paths, user info or a port.
+#[cfg(any(feature = "recall", feature = "scripts"))]
 pub(crate) fn domain(input: &str) -> Option<String> {
     if input.is_empty()
         || input.contains(['/', '\\', '@', '?', '#', '%'])
@@ -40,11 +41,13 @@ pub(crate) fn host(url: &Url) -> &str {
     url.host_str().unwrap_or_default().trim_end_matches('.')
 }
 
+#[cfg(feature = "recall")]
 pub(crate) fn site(url: &Url) -> &str {
     let h = host(url);
     psl::domain_str(h).unwrap_or(h)
 }
 
+#[cfg(any(feature = "recall", feature = "scripts"))]
 pub(crate) fn matches_host(host: &str, scope: &str) -> bool {
     host == scope
         || host

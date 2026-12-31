@@ -1,0 +1,572 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "wayfinch/profile.h"
+
+#include <algorithm>
+#include <memory>
+#include <utility>
+
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/important_file_writer.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
+#include "base/strings/string_util.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "components/prefs/pref_service.h"
+#include "content/public/browser/browser_context.h"
+#include "wayfinch/capture.h"
+#include "wayfinch/hooks.h"
+#include "wayfinch/packages.h"
+
+namespace wayfinch {
+namespace {
+constexpr char kProfileKey[] = "wayfinch.profile";
+constexpr size_t kEditorLimit = 128 * 1024;
+
+Profile* ExistingProfile(content::BrowserContext* context) {
+  if (!context || context->IsOffTheRecord()) {
+    return nullptr;
+  }
+  return static_cast<Profile*>(context->GetUserData(kProfileKey));
+}
+
+struct RecordingResult {
+  base::DictValue status;
+  std::u16string extract;
+  std::u16string password;
+};
+
+struct ChangeResult {
+  base::DictValue status;
+  bool publish;
+  std::unique_ptr<Blocking> blocking;
+};
+
+bool ValidRules(const std::string& text) {
+  return text.size() <= kEditorLimit && text.find('\0') == std::string::npos &&
+         base::IsStringUTF8(text) &&
+         text.find_first_not_of(" \t\r\n") != std::string::npos;
+}
+}  // namespace
+
+class Worker {
+ public:
+  explicit Worker(base::FilePath directory)
+      : directory_(std::move(directory)), profile_(directory_.AsUTF8Unsafe()) {}
+
+  bool HasNoProfileData() const { return !base::PathExists(directory_); }
+
+  std::unique_ptr<Blocking> StartBlocking() {
+    auto engine = State(kBlocking) == WAYFINCH_ENABLED
+                      ? Blocking::Start(ReadRules())
+                      : nullptr;
+    blocking_active_ = !!engine;
+    return engine;
+  }
+
+  void StartRecall() {
+    if (State(kRecall) == WAYFINCH_ENABLED) {
+      recall_ = Recall::Start();
+    }
+  }
+
+  base::DictValue Inspect() {
+    base::DictValue result;
+    result.Set("appearance", Appearance({}));
+    result.Set("blocking", Status(kBlocking, blocking_active_));
+    result.Set("recall", Status(kRecall, !!recall_));
+    if (recall_) {
+      result.Set("capture", recall_->Review(profile_));
+      if (!capture_error_.empty()) {
+        result.Set("captureError", capture_error_);
+      }
+    }
+    if (State(kBlocking) == WAYFINCH_DISABLED) {
+      result.Set("rules", ReadRules());
+    }
+    return result;
+  }
+
+  base::DictValue Appearance(base::DictValue change) const {
+    // CSS resolves system appearance live. Only the saved mode is needed.
+    base::DictValue choice;
+    std::unique_ptr<char, decltype(&wayfinch_free)> json(
+        wayfinch_appearance_load(profile_.c_str(), 0), &wayfinch_free);
+    if (json) {
+      auto data = base::JSONReader::ReadDict(json.get(), base::JSON_PARSE_RFC);
+      if (data && data->FindDict("appearance")) {
+        choice = std::move(*data->FindDict("appearance"));
+      }
+    }
+    if (choice.empty()) {
+      choice.Set("palette", "Saffron");
+      choice.Set("mode", "system");
+      choice.Set("unreadable", true);
+    } else if (!change.empty()) {
+      // Serialize the read, merge and save on this worker. A mode change
+      // cannot undo a newer palette from another window, or vice versa.
+      auto updated = choice.Clone();
+      updated.Merge(std::move(change));
+      auto encoded = base::WriteJson(updated);
+      if (encoded &&
+          wayfinch_appearance_save(profile_.c_str(), encoded->c_str()) == 0) {
+        choice = std::move(updated);
+      }
+    }
+    // A damaged appearance file must never hide a live recording indicator.
+    choice.Set("recording", recall_ && recall_->Recording());
+    choice.Set("blocking", blocking_active_);
+    choice.Set("recall", !!recall_);
+    return choice;
+  }
+
+  ChangeResult Change(std::string id, int action, std::string rules) {
+    const Package* package = id == kBlocking.id ? &kBlocking
+                             : id == kRecall.id ? &kRecall
+                                                : nullptr;
+    if (package == &kRecall && recall_ &&
+        (action == WAYFINCH_DISABLE || action == WAYFINCH_REMOVE)) {
+      // A preference write can fail. Consent is revoked either way.
+      recall_->StopRecording();
+      capture_error_.clear();
+    }
+    std::unique_ptr<Blocking> next_blocking;
+    const bool changed =
+        package && Apply(*package, action, rules, next_blocking);
+    const bool publish = changed && package == &kBlocking;
+    if (publish) {
+      blocking_active_ = !!next_blocking;
+    }
+    base::DictValue result = Inspect();
+    result.Set("changed", changed);
+    return {std::move(result), publish,
+            publish ? std::move(next_blocking) : nullptr};
+  }
+
+  std::string Search(const std::string& query) const {
+    if (!recall_ || query.empty() || query.size() > 2048 ||
+        query.find('\0') != std::string::npos) {
+      return "error";
+    }
+    return recall_->Search(profile_, query);
+  }
+
+  base::DictValue Forget(const std::string& address) {
+    const bool forgotten = recall_ && recall_->Forget(profile_, address);
+    auto result = Inspect();
+    result.Set("forgotten", forgotten);
+    return result;
+  }
+
+  RecordingResult Recording(bool start,
+                            const std::string& sensitive,
+                            const std::string& excluded) {
+    RecordingResult result;
+    capture_error_.clear();
+    if (recall_ && !start) {
+      recall_->StopRecording();
+    } else if (start && recall_ && !recall_->Recording() &&
+               sensitive.size() <= kEditorLimit &&
+               excluded.size() <= kEditorLimit) {
+      result.extract = recall_->Extractor(false);
+      result.password = recall_->Extractor(true);
+      if (result.extract.empty() || result.password.empty() ||
+          !recall_->StartRecording(profile_, sensitive, excluded)) {
+        result.extract.clear();
+        result.password.clear();
+        capture_error_ =
+            "Recording could not start. Check the site lists and the protected "
+            "files in this profile.";
+      }
+    }
+    result.status = Inspect();
+    return result;
+  }
+
+  bool MayCapture(const std::vector<std::string>& addresses) const {
+    return recall_ && recall_->Recording() &&
+           std::ranges::all_of(addresses, [this](const auto& address) {
+             return recall_->Permits(address);
+           });
+  }
+
+  bool Capture(base::DictValue report, base::WeakPtr<CaptureSession> session) {
+    // Never dereference a UI weak pointer on this worker. A revoked session
+    // invalidates reports already queued behind other worker requests.
+    if (!session.MaybeValid() || !recall_ || !recall_->Recording()) {
+      return true;
+    }
+    if (recall_->Capture(report)) {
+      return true;
+    }
+    recall_->StopRecording();
+    capture_error_ =
+        "Recording stopped because Recall could not update the encrypted "
+        "index.";
+    return false;
+  }
+
+ private:
+  int State(const Package& package) const {
+    return wayfinch_module_state(profile_.c_str(), package.id);
+  }
+
+  base::DictValue Status(const Package& package, bool active) const {
+    base::DictValue result;
+    result.Set("state", State(package));
+    bool available = package.Available();
+    result.Set("available", available);
+    result.Set("bytes", package.bytes);
+    result.Set("canInstall", !available && package.CanInstall());
+    result.Set("active", active);
+    return result;
+  }
+
+  base::FilePath RulesFile() const {
+    return directory_.AppendASCII("blocking.txt");
+  }
+
+  std::string ReadRules() const {
+    std::string text;
+    if (base::ReadFileToStringWithMaxSize(RulesFile(), &text, kEditorLimit) &&
+        ValidRules(text)) {
+      return text;
+    }
+    return {};
+  }
+
+  bool Apply(const Package& package,
+             int action,
+             const std::string& rules,
+             std::unique_ptr<Blocking>& next_blocking) {
+    std::unique_ptr<Recall> next_recall;
+    if (action == WAYFINCH_INSTALL &&
+        (State(package) != WAYFINCH_ABSENT || !package.Install())) {
+      return false;
+    }
+    if (action == WAYFINCH_ENABLE) {
+      if (State(package) != WAYFINCH_DISABLED) {
+        return false;
+      }
+      // Compile before publishing a successful enable. A failed load cannot
+      // turn the preference on or replace a working service.
+      if (&package == &kBlocking) {
+        if (!ValidRules(rules) || !(next_blocking = Blocking::Start(rules)) ||
+            !base::ImportantFileWriter::WriteFileAtomically(RulesFile(),
+                                                            rules)) {
+          return false;
+        }
+      } else if (!(next_recall = Recall::Start())) {
+        return false;
+      }
+    }
+    if (wayfinch_module_change(
+            profile_.c_str(), package.id, action,
+            action == WAYFINCH_INSTALL || action == WAYFINCH_ENABLE) < 0) {
+      return false;
+    }
+    if (&package == &kRecall) {
+      recall_ = std::move(next_recall);
+    }
+    return true;
+  }
+
+  const base::FilePath directory_;
+  const std::string profile_;
+  bool blocking_active_ = false;
+  std::unique_ptr<Recall> recall_;
+  std::string capture_error_;
+};
+
+bool IsUserProfile(content::BrowserContext* context) {
+  if (!context || context->IsOffTheRecord()) {
+    return false;
+  }
+  auto* profile = ::Profile::FromBrowserContext(context);
+  return profile->IsRegularProfile() && !profile->IsAIChatAgent();
+}
+
+base::WeakPtr<Profile> Profile::For(content::BrowserContext* context) {
+  if (!IsUserProfile(context) || context->GetPath().empty()) {
+    return {};
+  }
+  auto* profile = ExistingProfile(context);
+  if (!profile) {
+    auto owned = std::unique_ptr<Profile>(new Profile(context));
+    profile = owned.get();
+    context->SetUserData(kProfileKey, std::move(owned));
+  }
+  return profile->weak_factory_.GetWeakPtr();
+}
+
+bool IsRecording(content::BrowserContext* context) {
+  auto* profile = ExistingProfile(context);
+  return profile && profile->RecordingActive();
+}
+
+void StopRecording(content::BrowserContext* context) {
+  auto* profile = ExistingProfile(context);
+  if (profile && profile->RecordingActive()) {
+    profile->Recording(false, {}, {}, base::DoNothing());
+  }
+}
+
+Profile::Profile(content::BrowserContext* context)
+    // Independent sequences avoid queueing a new profile's first request
+    // behind another profile's search, without a thread per inactive profile.
+    : worker_(base::ThreadPool::CreateSequencedTaskRunner(
+                  {base::MayBlock(), base::TaskPriority::USER_VISIBLE}),
+              context->GetPath().AppendASCII("Wayfinch")) {
+  // A new preferences store can still belong to a seeded sample or a profile
+  // with existing Wayfinch data. Check on the worker before any writes. Its
+  // reply runs on this sequence before the first Appearance reply.
+  if (::Profile::FromBrowserContext(context)
+          ->GetPrefs()
+          ->GetInitializationStatus() ==
+      PrefService::INITIALIZATION_STATUS_CREATED_NEW_PREF_STORE) {
+    worker_.AsyncCall(&Worker::HasNoProfileData)
+        .Then(base::BindOnce(
+            [](base::WeakPtr<Profile> self, bool fresh) {
+              if (self) {
+                self->welcome_available_ = fresh;
+              }
+            },
+            weak_factory_.GetWeakPtr()));
+  }
+  worker_.AsyncCall(&Worker::StartBlocking)
+      .Then(base::BindOnce(&Profile::Publish, weak_factory_.GetWeakPtr()));
+  worker_.AsyncCall(&Worker::StartRecall);
+}
+
+Profile::~Profile() {
+  // Let any request waiting for this profile's startup finish unwinding.
+  filter_ready_ = true;
+  initial_checks_.Notify();
+}
+
+void Profile::Publish(std::unique_ptr<Blocking> engine) {
+  if (engine) {
+    blocking_.emplace(base::ThreadPool::CreateSingleThreadTaskRunner(
+                          {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
+                          base::SingleThreadTaskRunnerThreadMode::DEDICATED),
+                      std::move(engine));
+  } else {
+    blocking_.Reset();
+  }
+  filter_ready_ = true;
+  initial_checks_.Notify();
+}
+
+void Profile::Inspect(Reply reply) {
+  worker_.AsyncCall(&Worker::Inspect).Then(std::move(reply));
+}
+
+bool Profile::TakeWelcome() {
+  return std::exchange(welcome_available_, false);
+}
+
+base::CallbackListSubscription Profile::ObserveChanges(
+    base::RepeatingClosure callback) {
+  return changed_.Add(std::move(callback));
+}
+
+void Profile::Appearance(base::DictValue change, Reply reply) {
+  const bool writing = !change.empty();
+  worker_.AsyncCall(&Worker::Appearance)
+      .WithArgs(std::move(change))
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, bool writing, Reply reply,
+             base::DictValue result) {
+            if (self && writing) {
+              self->changed_.Notify();
+            }
+            std::move(reply).Run(std::move(result));
+          },
+          weak_factory_.GetWeakPtr(), writing, std::move(reply)));
+}
+
+void Profile::Change(std::string id,
+                     int action,
+                     std::string rules,
+                     Reply reply) {
+  if (id == kRecall.id &&
+      (action == WAYFINCH_DISABLE || action == WAYFINCH_REMOVE)) {
+    ++results_epoch_;
+    CancelRecording();
+  }
+  worker_.AsyncCall(&Worker::Change)
+      .WithArgs(std::move(id), action, std::move(rules))
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, Reply reply, ChangeResult result) {
+            if (!self) {
+              return;
+            }
+            if (result.publish) {
+              self->Publish(std::move(result.blocking));
+            }
+            self->changed_.Notify();
+            std::move(reply).Run(std::move(result.status));
+          },
+          weak_factory_.GetWeakPtr(), std::move(reply)));
+}
+
+void Profile::Search(std::string query,
+                     base::OnceCallback<void(std::string)> reply) {
+  worker_.AsyncCall(&Worker::Search)
+      .WithArgs(std::move(query))
+      .Then(std::move(reply));
+}
+
+void Profile::Forget(std::string address, Reply reply) {
+  // Serialize with starts and recheck the actual writer in the worker, even
+  // when the settings tab has stale state from another window.
+  worker_.AsyncCall(&Worker::Forget)
+      .WithArgs(std::move(address))
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, Reply reply, base::DictValue status) {
+            if (self && status.FindBool("forgotten").value_or(false)) {
+              ++self->results_epoch_;
+              self->changed_.Notify();
+            }
+            std::move(reply).Run(std::move(status));
+          },
+          weak_factory_.GetWeakPtr(), std::move(reply)));
+}
+
+bool Profile::Owns(content::BrowserContext* context) const {
+  return context && !context->IsOffTheRecord() &&
+         context->GetUserData(kProfileKey) == this;
+}
+
+void Profile::CancelRecording() {
+  ++generation_;
+  starting_ = false;
+  windows_.Reset();
+  capture_.reset();
+}
+
+bool Profile::HasRegularWindow() const {
+  bool found = false;
+  GlobalBrowserCollection::GetInstance()->ForEach(
+      [&](BrowserWindowInterface* browser) {
+        found = browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+                !browser->IsDeleteScheduled() && Owns(browser->GetProfile());
+        return !found;
+      });
+  return found;
+}
+
+void Profile::OnBrowserClosed(BrowserWindowInterface* browser) {
+  // A background service or a private window can keep this process alive.
+  // Consent still ends at the last normal window of the approving profile.
+  if (Owns(browser->GetProfile()) && !HasRegularWindow()) {
+    Recording(false, {}, {}, base::DoNothing());
+  }
+}
+
+void Profile::Recording(bool start,
+                        std::string sensitive,
+                        std::string excluded,
+                        Reply reply) {
+  if (start && (starting_ || capture_ || !HasRegularWindow())) {
+    Inspect(std::move(reply));
+    return;
+  }
+  CancelRecording();
+  starting_ = start;
+  if (start) {
+    windows_.Observe(GlobalBrowserCollection::GetInstance());
+  }
+  worker_.AsyncCall(&Worker::Recording)
+      .WithArgs(start, std::move(sensitive), std::move(excluded))
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, uint64_t generation, bool start,
+             Reply reply, RecordingResult result) {
+            if (!self) {
+              return;
+            }
+            // A start can purge excluded pages even when saving the reviewed
+            // lists then fails or a stop has already revoked the session.
+            if (start) {
+              ++self->results_epoch_;
+            }
+            if (generation != self->generation_) {
+              if (start) {
+                self->changed_.Notify();
+              }
+              self->Inspect(std::move(reply));
+              return;
+            }
+            self->starting_ = false;
+            if (!result.extract.empty()) {
+              self->capture_ = std::make_unique<CaptureSession>(
+                  *self, std::move(result.extract), std::move(result.password));
+            } else {
+              self->windows_.Reset();
+            }
+            self->changed_.Notify();
+            std::move(reply).Run(std::move(result.status));
+          },
+          weak_factory_.GetWeakPtr(), generation_, start, std::move(reply)));
+}
+
+void Profile::MayCapture(std::vector<std::string> addresses,
+                         base::OnceCallback<void(bool)> reply) {
+  worker_.AsyncCall(&Worker::MayCapture)
+      .WithArgs(std::move(addresses))
+      .Then(std::move(reply));
+}
+
+void Profile::Capture(base::DictValue report,
+                      base::WeakPtr<CaptureSession> session) {
+  const bool password = report.FindBool("password_field").value_or(false);
+  worker_.AsyncCall(&Worker::Capture)
+      .WithArgs(std::move(report), std::move(session))
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, uint64_t generation, bool password,
+             bool success) {
+            if (!self) {
+              return;
+            }
+            const bool failed = !success && self->generation_ == generation;
+            if (failed) {
+              self->CancelRecording();
+            }
+            // A deletion may have committed before a concurrent Stop.
+            if (password) {
+              ++self->results_epoch_;
+            }
+            if (failed || password) {
+              self->changed_.Notify();
+            }
+          },
+          weak_factory_.GetWeakPtr(), generation_, password));
+}
+
+void Profile::Check(std::string url,
+                    std::string top,
+                    std::string kind,
+                    std::string method,
+                    base::OnceCallback<void(bool)> done) {
+  if (!filter_ready_) {
+    // Owned by this profile and drained when startup completes or it closes.
+    initial_checks_.AddUnsafe(base::BindOnce(
+        &Profile::Check, weak_factory_.GetWeakPtr(), std::move(url),
+        std::move(top), std::move(kind), std::move(method), std::move(done)));
+    return;
+  }
+  if (blocking_.is_null()) {
+    std::move(done).Run(false);
+    return;
+  }
+  blocking_.AsyncCall(&Blocking::Blocks)
+      .WithArgs(std::move(url), std::move(top), std::move(kind),
+                std::move(method))
+      .Then(std::move(done));
+}
+}  // namespace wayfinch

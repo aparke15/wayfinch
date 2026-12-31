@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-use super::{Error, Recorder, Result, Rules, Store};
+use super::{Error, KeySlot, Recorder, Result, Rules, Store};
 use crate::web::{domain, host, matches_host, web_url};
 use rusqlite::{Connection, OptionalExtension};
-use std::collections::HashSet;
+use std::{collections::HashSet, path::Path};
+use url::Url;
 
 fn remove_index(db: &Connection, id: i64) -> Result<()> {
     if let Some(words) = Store::words_of_page(db, id)? {
@@ -59,6 +60,58 @@ fn usage(db: &Connection) -> Result<i64> {
             r.get(0)
         })?,
     )
+}
+
+fn page_url(address: &str) -> Result<Url> {
+    let mut url = web_url(address).ok_or(Error::Rule)?;
+    url.set_fragment(None);
+    Ok(url)
+}
+
+fn same_page(raw: &str, page: &Url) -> bool {
+    raw.split('#').next() == Some(page.as_str())
+}
+
+/// Returns the number of removed addresses and the remaining text bytes.
+fn forget(db: &mut Connection, matches: impl Fn(&str) -> bool) -> Result<(usize, i64)> {
+    let tx = db.transaction()?;
+    let count = purge(&tx, matches)?;
+    let used = usage(&tx)?;
+    tx.commit()?;
+    Ok((count, used))
+}
+
+fn clear(db: &mut Connection) -> Result<()> {
+    let tx = db.transaction()?;
+    tx.execute_batch(
+        "DELETE FROM page_text; DELETE FROM words; DELETE FROM visits;
+        DELETE FROM pages; DELETE FROM closed_tabs;",
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+impl Store {
+    /// Delete one saved page with all its fragment variants, or everything for
+    /// None, without rules or a recorder. Drop the profile's recorder first.
+    /// Never creates a key or file. A missing file has nothing to delete.
+    pub fn forget(path: &Path, slot: &dyn KeySlot, page: Option<&str>) -> Result<()> {
+        let page = page.map(page_url).transpose()?;
+        if !path.try_exists()? {
+            return Ok(());
+        }
+        let key = slot.load()?.ok_or(Error::MissingKey)?;
+        // Prove the key and schema read-only. A writable handle with the wrong
+        // key could otherwise act on a journal left behind by a crash.
+        drop(Self::open_reader(path, &key)?);
+        let mut store = Self::existing(path, &key, true)?;
+        // Deleted pages must not return after a power loss.
+        store.db.execute_batch("PRAGMA synchronous=FULL")?;
+        match page {
+            Some(page) => forget(&mut store.db, |raw| same_page(raw, &page)).map(drop),
+            None => clear(&mut store.db),
+        }
+    }
 }
 
 impl Recorder {
@@ -127,9 +180,8 @@ impl Recorder {
 
     /// Forget all fragment variants of this page. The path and query must match.
     pub fn forget_page(&mut self, address: &str) -> Result<usize> {
-        let mut url = web_url(address).ok_or(Error::Rule)?;
-        url.set_fragment(None);
-        self.forget(|raw| raw.split('#').next() == Some(url.as_str()))
+        let page = page_url(address)?;
+        self.forget(|raw| same_page(raw, &page))
     }
 
     pub fn forget_site(&mut self, name: &str) -> Result<usize> {
@@ -138,23 +190,126 @@ impl Recorder {
     }
 
     fn forget(&mut self, matches: impl Fn(&str) -> bool) -> Result<usize> {
-        let tx = self.store.db.transaction()?;
-        let count = purge(&tx, matches)?;
-        let used = usage(&tx)?;
-        tx.commit()?;
+        let (count, used) = forget(&mut self.store.db, matches)?;
         self.used = used;
         Ok(count)
     }
 
     /// Logical deletion. This makes no guarantee about backups or physical media.
     pub fn clear(&mut self) -> Result<()> {
-        let tx = self.store.db.transaction()?;
-        tx.execute_batch(
-            "DELETE FROM page_text; DELETE FROM words; DELETE FROM visits;
-            DELETE FROM pages; DELETE FROM closed_tabs;",
-        )?;
-        tx.commit()?;
+        clear(&mut self.store.db)?;
         self.used = 0;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::recall::Key;
+    use std::{fs, io};
+
+    struct Slot(Option<Key>);
+    impl KeySlot for Slot {
+        fn load(&self) -> io::Result<Option<Key>> {
+            Ok(self.0.clone())
+        }
+        fn install_new(&mut self, key: &[u8; 32]) -> io::Result<()> {
+            assert!(self.0.is_none());
+            self.0 = Some(Key::new(*key));
+            Ok(())
+        }
+    }
+
+    const PAGE: &str = "https://a.example/x?q=1";
+
+    fn seeded(path: &Path) -> Slot {
+        let mut slot = Slot(None);
+        let store = Store::writer(path, &mut slot).unwrap();
+        store
+            .db
+            .execute_batch(
+                "INSERT INTO pages(id,url,site,title,first_seen,last_seen,text_bytes) VALUES
+                   (1,'https://a.example/x?q=1','a.example','Shared',1,1,5),
+                   (2,'https://a.example/x?q=1#two','a.example','Shared',1,1,5),
+                   (3,'https://a.example/x?q=2','a.example','Shared',1,1,4);
+                 INSERT INTO page_text(rowid,title,body) VALUES
+                   (1,'Shared','alpha'),(2,'Shared','alpha'),(3,'Shared','kept');
+                 INSERT INTO words VALUES ('shared',3),('alpha',2),('kept',1);
+                 INSERT INTO visits(id,page_id,time,tab_id,from_visit,trail_id) VALUES
+                   (1,1,1,'t',NULL,1),(2,2,2,'t',1,1),(3,3,3,'t',2,1);
+                 INSERT INTO closed_tabs(url,title,nav,closed_at) VALUES
+                   ('https://a.example/x?q=1#closed','Shared','old',1),
+                   ('https://a.example/x?q=2','Shared','https://a.example/x?q=1',1);",
+            )
+            .unwrap();
+        slot
+    }
+
+    fn row(path: &Path, slot: &Slot, sql: &str) -> String {
+        let store = Store::open_reader(path, slot.0.as_ref().unwrap()).unwrap();
+        store.db.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+
+    const COUNTS: &str = "SELECT (SELECT count(*) FROM pages)||','||
+        (SELECT count(*) FROM page_text)||','||(SELECT count(*) FROM visits)||','||
+        (SELECT count(*) FROM closed_tabs)||','||(SELECT count(*) FROM words)";
+
+    #[test]
+    fn forgetting_without_a_recorder_covers_every_table() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("recall.db");
+        let slot = seeded(&path);
+        Store::forget(&path, &slot, Some("https://a.example/x")).unwrap();
+        assert_eq!(row(&path, &slot, COUNTS), "3,3,3,2,3");
+        Store::forget(&path, &slot, Some(&format!("{PAGE}#any"))).unwrap();
+        assert_eq!(row(&path, &slot, COUNTS), "1,1,1,1,2");
+        let left = "SELECT (SELECT group_concat(word||pages) FROM words)||','||
+            (SELECT url FROM closed_tabs WHERE nav IS NULL)||','||
+            (SELECT id FROM visits WHERE from_visit IS NULL)||','||
+            (SELECT count(*) FROM page_text WHERE page_text MATCH 'alpha')";
+        assert_eq!(
+            row(&path, &slot, left),
+            "kept1,shared1,https://a.example/x?q=2,3,0"
+        );
+        Store::forget(&path, &slot, None).unwrap();
+        assert_eq!(row(&path, &slot, COUNTS), "0,0,0,0,0");
+        let match_all = "SELECT count(*)||'' FROM page_text WHERE page_text MATCH 'shared'";
+        assert_eq!(row(&path, &slot, match_all), "0");
+    }
+
+    #[test]
+    fn a_wrong_or_missing_key_leaves_an_unmerged_journal_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("recall.db");
+        let slot = seeded(&path);
+        // Copy the files while a writer is open, as a crash would leave them.
+        let store = Store::existing(&path, slot.0.as_ref().unwrap(), true).unwrap();
+        store
+            .db
+            .execute_batch("UPDATE pages SET title='Journaled'")
+            .unwrap();
+        let copy = dir.path().join("crashed.db");
+        let journal = dir.path().join("crashed.db-wal");
+        fs::copy(&path, &copy).unwrap();
+        fs::copy(dir.path().join("recall.db-wal"), &journal).unwrap();
+        drop(store);
+        let before = (fs::read(&copy).unwrap(), fs::read(&journal).unwrap());
+        assert!(!before.1.is_empty());
+        for page in [None, Some(PAGE)] {
+            assert!(matches!(
+                Store::forget(&copy, &Slot(None), page),
+                Err(Error::MissingKey)
+            ));
+            assert!(Store::forget(&copy, &Slot(Some(Key::new([9; 32]))), page).is_err());
+        }
+        assert_eq!(
+            (fs::read(&copy).unwrap(), fs::read(&journal).unwrap()),
+            before
+        );
+        // The right key applies the journal and then deletes.
+        Store::forget(&copy, &slot, Some(PAGE)).unwrap();
+        assert_eq!(row(&copy, &slot, COUNTS), "1,1,1,1,2");
+        assert_eq!(row(&copy, &slot, "SELECT title FROM pages"), "Journaled");
     }
 }

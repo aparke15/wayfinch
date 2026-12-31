@@ -81,7 +81,7 @@ impl Store {
         Self::existing(path, key, false)
     }
 
-    fn existing(path: &Path, key: &[u8; 32], writable: bool) -> Result<Self> {
+    pub(super) fn existing(path: &Path, key: &[u8; 32], writable: bool) -> Result<Self> {
         if !path.try_exists()? {
             return Err(Error::Missing);
         }

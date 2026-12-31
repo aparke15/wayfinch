@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 use std::{
     ffi::{CStr, CString, c_char},
-    io, ptr,
+    ptr,
 };
 use wayfinch::*;
+#[cfg(feature = "recall")]
 use wayfinch_core::recall::{
     Capture, Consent, DEFAULT_SENSITIVE, Key, KeySlot, Page, Recorder, Rules,
 };
@@ -19,7 +20,7 @@ unsafe fn take(s: *mut c_char) -> serde_json::Value {
 
 #[test]
 fn native_appearance_roundtrip_and_bad_inputs() {
-    assert_eq!(wayfinch_abi_version(), 1);
+    assert_eq!(wayfinch_abi_version(), 2);
     let dir = tempfile::tempdir().unwrap();
     let profile = CString::new(dir.path().to_str().unwrap()).unwrap();
     let path = profile.as_ptr();
@@ -37,6 +38,7 @@ fn native_appearance_roundtrip_and_bad_inputs() {
         let saved = take(wayfinch_appearance_load(path, 1));
         assert_eq!(saved["theme"]["dark"], false);
         assert_eq!(saved["theme"]["palette"], "Fern");
+        #[cfg(feature = "blocking")]
         assert!(wayfinch_block_new(invalid.as_ptr().cast()).is_null());
         assert!(wayfinch_appearance_load(ptr::null(), 0).is_null());
         wayfinch_free(ptr::null_mut());
@@ -44,7 +46,35 @@ fn native_appearance_roundtrip_and_bad_inputs() {
 }
 
 #[test]
+fn native_module_selection_has_no_implicit_grants() {
+    assert_eq!(wayfinch_module_mask() & 1 != 0, cfg!(feature = "blocking"));
+    assert_eq!(wayfinch_module_mask() & 2 != 0, cfg!(feature = "recall"));
+    let dir = tempfile::tempdir().unwrap();
+    let profile = CString::new(dir.path().to_str().unwrap()).unwrap();
+    let p = profile.as_ptr();
+    let id = c"blocking".as_ptr();
+    // SAFETY: Borrowed strings stay alive through all calls. No concurrent changes.
+    unsafe {
+        assert_eq!(wayfinch_module_state(p, id), 0);
+        assert_eq!(wayfinch_module_state(ptr::null(), id), -1);
+        assert_eq!(wayfinch_module_state(p, c"../bad".as_ptr()), -1);
+        assert_eq!(wayfinch_module_change(p, id, 0, 2), -1);
+        assert_eq!(wayfinch_module_change(p, id, 4, 1), -1);
+        assert_eq!(wayfinch_module_change(p, ptr::null(), 0, 1), -1);
+        assert_eq!(wayfinch_module_change(p, id, 0, 0), -1);
+        assert_eq!(wayfinch_module_change(p, id, 0, 1), 1);
+        assert_eq!(wayfinch_module_change(p, id, 1, 1), 2);
+        assert_eq!(wayfinch_module_state(p, id), 2);
+        assert_eq!(wayfinch_module_state(p, c"recall".as_ptr()), 0);
+        assert_eq!(wayfinch_module_change(p, id, 2, 0), 1);
+        assert_eq!(wayfinch_module_change(p, id, 3, 0), 0);
+    }
+}
+
+#[cfg(feature = "recall")]
+#[test]
 fn encrypted_search_through_native_handles() {
+    use std::io;
     struct MemorySlot(Option<Key>);
     impl KeySlot for MemorySlot {
         fn load(&self) -> io::Result<Option<Key>> {

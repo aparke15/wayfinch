@@ -825,6 +825,8 @@ dependencies = [
  "serde_json",
  "tempfile",
  "wayfinch-core",
+ "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]

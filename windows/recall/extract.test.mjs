@@ -162,7 +162,7 @@ test('skips controls, editors, embeds and hidden content', () => {
   }
   for (const attributes of [{ inert: '' }, { hidden: '' }, { 'aria-hidden': 'true' },
     { contenteditable: '' }, { contenteditable: 'plaintext-only' },
-    { role: 'textbox' }, { class: 'x monaco-editor' }, { class: 'CodeMirror cm-s' }]) {
+    { role: 'textbox' }, { class: 'x monaco-editor' }, { class: 'CodeMirror cm-s' }, { class: 'terminal xterm' }]) {
     assert.equal(text(h('div', attributes, h('p', {}, 'secret')), 'ok'), 'ok')
   }
   for (const style of [{ display: 'none' }, { display: '' }, { opacity: '0' }, { contentVisibility: 'hidden' },

@@ -88,7 +88,7 @@ Every run gets its own folder under `results\<name>` in the lab folder.
 
 Get Brave's offline installer yourself, accept its terms and keep its file name. The lab checks Brave's signature before using it. If the installer asks for an administrator, the run stops after ten minutes.
 
-**The beta slot is empty.** [B1](windows-mvp-work.md) still has to choose the beta's names, folders and Windows IDs. Add them to [products.json](../windows/lab/products.json) and teach [run.ps1](../windows/lab/guest/run.ps1) to install that package. Until then `-Beta` is refused, and the environment records what is missing.
+**The beta slot is empty.** The [proposed beta identity](windows-identity.md) awaits the owner's approval, and no beta package exists yet. Once both are ready, add its names, folders and Windows IDs to [products.json](../windows/lab/products.json) and teach [run.ps1](../windows/lab/guest/run.ps1) to install that package. Until then `-Beta` is refused, and the environment records what is missing.
 
 ### Default browser choices
 

@@ -10,7 +10,7 @@
     "shortcuts": "*Wayfinch Development*"
   },
   "beta": {
-    "pending": "B1 has not published the beta's names, folders and Windows IDs"
+    "pending": "The owner has not approved the beta identity in windows/identity_channels.json, and no beta package exists"
   },
   "brave": {
     "installFolder": "BraveSoftware\\Brave-Browser\\Application",

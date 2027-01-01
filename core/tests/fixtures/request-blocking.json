@@ -1,5 +1,7 @@
 {
   "requests": [
+    {"name": "a fragment does not change an anchored block", "rules": ["||ads.example/ad.js|"], "url": "https://ads.example/ad.js#x", "top": "https://site.example/", "kind": "script", "method": "GET", "expect": "block"},
+    {"name": "a fragment does not change an anchored allow rule", "rules": ["||ads.example^", "@@||ads.example/keep.js|$script"], "url": "https://ads.example/keep.js#x", "top": "https://site.example/", "kind": "script", "method": "GET", "expect": "allow"},
     {"name": "a host rule blocks its scripts", "rules": ["||ads.example^$script"], "url": "https://ads.example/ad.js", "top": "https://site.example/", "kind": "script", "method": "GET", "expect": "block"},
     {"name": "another type passes a script rule", "rules": ["||ads.example^$script"], "url": "https://ads.example/ad.png", "top": "https://site.example/", "kind": "image", "method": "GET", "expect": "allow"},
     {"name": "a host rule covers subdomains", "rules": ["||ads.example^"], "url": "https://cdn.ads.example/ad.js", "top": "https://site.example/", "kind": "script", "method": "GET", "expect": "block"},

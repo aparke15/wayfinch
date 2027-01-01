@@ -85,13 +85,14 @@ function action(section, name, label, style = '') {
   section.querySelector('.actions').append(button);
 }
 
-function render(id, {state, available, canInstall, active, bytes}) {
+function render(id, {state, available, canInstall, active, bytes}, coreUnavailable) {
   const section = find('#' + id);
   const status = section.querySelector('.status');
   section.querySelector('.actions').replaceChildren();
   status.classList.toggle('on', active);
   if (state < 0) {
-    status.textContent = 'Could not read feature settings. The saved file was left intact.';
+    status.textContent = coreUnavailable ? 'Unavailable' :
+        'Could not read feature settings. The saved file was left intact.';
     return;
   }
   if (state === 0) {
@@ -248,14 +249,16 @@ window.wayfinchStatus = data => {
   if (!recording && data.capture?.recording) clearResults();
   recording = recall.active ? data.capture?.recording : undefined;
   applyAppearance(data.appearance);
-  const error = data.captureError || '';
+  const error = data.coreUnavailable ?
+      'Wayfinch could not load its core files. Restore this build’s original files to use your saved features.' :
+      data.captureError || '';
   const inPanel = recall.active && data.capture;
   message.hidden = error ? Boolean(inPanel) : data.changed !== false;
   message.textContent = error || 'Change failed. Check the package, profile and any network filters.';
   const sections = [...document.querySelectorAll('#features section')];
   const count = sections.filter(section => data[section.id].active).length;
   find('#summary').textContent = count + ' of ' + sections.length + ' on';
-  for (const section of sections) render(section.id, data[section.id]);
+  for (const section of sections) render(section.id, data[section.id], data.coreUnavailable);
   find('#editor').hidden = blocking.state !== 1 || !blocking.available;
   if (find('#editor').hidden) dirty = false;
   if (!dirty) rules.value = data.rules || '';

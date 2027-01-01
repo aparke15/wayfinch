@@ -117,7 +117,7 @@ The [network test](../windows/test-network.mjs) blocks DNS, rejects connections 
 
 ## Build from source
 
-To rebuild the shipped preview with exact revisions and tools, follow the [build recipe](build-recipe.md).
+To rebuild the shipped preview with exact revisions and tools, follow the [build recipe](build-recipe.md). For a smaller runtime from current sources, use the [optimized Windows build](optimized-build.md).
 
 Use Python 3.11 or later, stable Rust with the x64 MSVC target, the Windows SDK, C++ build tools and a prepared Brave checkout. The hooks target Brave Core 1.104.24 on Chromium 160.0.8195.60. Use a dedicated checkout and its normal x64 development component build environment. The preparation script checks insertion points before writing.
 
@@ -241,3 +241,5 @@ Append `network` for an extended [startup check](#startup-connections). It uses 
 The [daily-use pack](daily-use-tests.md) covers bookmarks, files, media, calls, permissions and sign-in with a local fixture site.
 
 To check a kit with any selection of packages, including a base-only build, run `node windows/test-browser.mjs target/wayfinch-kit/browser catalog`. This mode checks Quick setup, the offered packages, live status in Settings, [loaded DLL paths](../windows/test-modules.ps1) and request behavior without the sample fixture. It restarts after installation to verify that packages stay off until you turn them on and that Recall has created neither a key nor a database.
+
+Append `base`, `blocking` or `recall` after `catalog` to offer just that selection in a disposable copy. The original kit stays intact. The separate [blocking check](request-blocking.md#browser-check) exercises the first page after restart and counts decisions on redirects.

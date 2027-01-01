@@ -1,15 +1,28 @@
 # SPDX-License-Identifier: MPL-2.0
 import("//brave/build/brave_channel.gni")
 import("//brave/components/brave_origin/buildflags/buildflags.gni")
+import("//build/config/dcheck_always_on.gni")
 
 assert(is_win && target_cpu == "x64")
 
+declare_args() {
+  # Opt in to the internal, optimized non-component build separately from
+  # choosing a distribution channel. Both builds use the preview identity.
+  wayfinch_static_build = false
+}
+
 # The profile paths, shell names and version resource must agree. Never
 # produce a kit whose executable and runtime disagree about the channel.
-assert(is_component_build && brave_channel == "development" &&
-       !is_official_build && !is_brave_origin_branded)
+assert(brave_channel == "development" && !is_official_build &&
+       !is_brave_origin_branded)
+assert(is_component_build != wayfinch_static_build,
+       "Use the Wayfinch build recipe for the selected link mode.")
+if (wayfinch_static_build) {
+  assert(!is_debug && !dcheck_always_on,
+         "The static build must use optimized release settings.")
+}
 
-# Expose the executable from the completed component build under its own
+# Expose the executable from the completed browser build under its own
 # name. Keep the engine's original targets for their other dependents.
 copy("wayfinch") {
   sources = [ "$root_out_dir/chrome.exe" ]
@@ -49,7 +62,9 @@ source_set("browser") {
     "settings.cc",
     "wayfinch.h",
   ]
-  libs = [ "//wayfinch/wayfinch.dll.lib" ]
+
+  # The browser process loads the verified core on its profile worker.
+  # Linking it into chrome.dll would import it in every renderer as well.
   deps = [
     ":core",
     "//base",

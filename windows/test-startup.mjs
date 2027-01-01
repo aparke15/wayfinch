@@ -85,7 +85,7 @@ export async function checkStartup(browser, data) {
       await visit(send, garden, site('garden'));
       await garden.press('a');
       await expectTabs(send, [...session, custom[1]]);
-      await close(send, tabs.find(tab => tab.url === custom[1]));
+      await closeTab(send, tabs.find(tab => tab.url === custom[1]));
       const saved = await expectTabs(send, session);
       assert.equal(saved[0].windowId, saved[1].windowId, 'Both session tabs must share one window');
       historyLength = await garden.js('history.length');
@@ -119,7 +119,7 @@ export async function checkStartup(browser, data) {
     await launch('Explicit URL with restore', async (open, send) => {
       const tabs = await expectTabs(send, [...session, site('explicit')]);
       expectRequests(['/explicit'], ['/private-tab', '/custom-one', '/custom-two']);
-      await close(send, tabs.find(tab => tab.url === site('explicit')));
+      await closeTab(send, tabs.find(tab => tab.url === site('explicit')));
       await setStartup(open, send, modes.restoreAndCustom, custom);
       await expectTabs(send, session);
     }, {flags: [site('explicit')]});
@@ -224,7 +224,7 @@ async function visit(send, page, url) {
       await page.js('document.readyState === "complete" && location.href'), url));
 }
 
-async function close(send, {targetId}) {
+export async function closeTab(send, {targetId}) {
   await send('Target.closeTarget', {targetId});
   await retry(async () => assert.ok(!(await readTabs(send)).some(tab => tab.targetId === targetId),
       'The tab did not close'));
@@ -244,5 +244,5 @@ async function setStartup(open, send, mode, urls) {
         ', pref => done(pref.value)))'), value, name);
   }
   // Its own window must not become part of the saved session.
-  await close(send, page);
+  await closeTab(send, page);
 }

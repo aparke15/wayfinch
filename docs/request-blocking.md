@@ -2,7 +2,7 @@
 
 This settles what Wayfinch’s own request rules cover in the Windows MVP and how they relate to Brave Shields. The [shared examples](../core/tests/fixtures/request-blocking.json) turn it into test cases. [Rust tests](../core/tests/blocking_examples.rs) pin the parts the filter already decides.
 
-**Status.** Sections marked *Exists* describe the code today. Sections marked *To build* are decisions for later work. The Shields and worker details come from reading the Brave Core 1.104.24 source. No browser was run for this document.
+**Status.** Sections marked *Exists* describe the code today. Sections marked *To build* are decisions for later work. The Shields details come from reading the Brave Core 1.104.24 source. The [browser check](#browser-check) covers Wayfinch’s own rules.
 
 ## Decisions
 
@@ -85,13 +85,15 @@ Within Wayfinch, the first match in this list decides:
 
 A rule with no type covers every checked type, including frames.
 
+The [core](../core/src/blocking.rs) discards the fragment before matching block and allow rules. The server gets the same request for `ad.js` and `ad.js#x`, so an end anchor treats them alike. Queries and an encoded `%23` still count.
+
 Don’t promise “blocks all connections to a host”. Say that rules cover requests pages make over HTTP and HTTPS, and name WebSockets and opening a page directly as exceptions. *Leaving those two unchecked in the MVP is a recommendation awaiting the owner’s decision.*
 
 ### Shared and service workers
 
 These workers can serve several tabs, so the browser supplies the worker’s storage partition instead of a tab. In a first-party context that is the worker’s own origin. In a third-party context it is only the top-level *site*, such as `https://site.example` for a page on `https://www.site.example:8443`.
 
-For the MVP, use the origin supplied and don’t guess a better one. An exception applies when it equals that origin. As a result, an exception for `https://www.site.example` can miss a worker embedded there, and one for `https://site.example` can cover a worker embedded on a subdomain. D2 should record what happens in practice.
+For the MVP, use the origin supplied and don’t guess a better one. An exception applies when it equals that origin. As a result, an exception for `https://www.site.example` can miss a worker embedded there, and one for `https://site.example` can cover a worker embedded on a subdomain. The [browser check](#browser-check) distinguishes two sites. It cannot prove exact subdomain or port handling for site exceptions.
 
 ## Redirects
 
@@ -187,18 +189,47 @@ The [JSON file](../core/tests/fixtures/request-blocking.json) uses only reserved
 
 `page-error` and `request-error` are engine results. In the browser, both let the request go ahead.
 
-## Native changes needed
+## Browser check
 
-None of these is made here. The first two matter to D2.
+Use a current browser built with the blocking package. The [test](../windows/test-blocking.mjs) offers only that package in a temporary copy, uses a disposable profile and serves the pages over loopback.
 
-1. **Remove the fragment before checking.** An address can carry a `#fragment` that is never sent. An end-anchored rule such as `||ads.example/ad.js|` misses `ad.js#x`, so a page can dodge it. Pass the address without its fragment from `Request::Check` in `filter.cc`, or drop it in the core. A Rust test pins the gap and says what to change.
-2. **Make verdicts countable in tests.** A server log shows that a blocked request never arrived. It can’t show that one address was checked twice. Add a trace event in `Profile::Check` with the type and verdict, off by default and without the address.
-3. **Keep the full verdict.** `Blocking::Blocks` turns errors into “allow”, and the C interface returns 0 for both “allowed” and “site exception”. D3 needs block, allow, exception and error kept apart, plus the text of the rule that matched. The engine can supply that text if the list is compiled in its debug mode.
-4. **Connect exceptions.** Load `wayfinch_block_exception` and call it on the request worker, so changes and checks stay in order.
-5. **Add a rule check.** Expose the line-by-line verdicts through the core and call it before saving. The engine’s own line parser reports most errors. Invalid regular expressions, spaces, unsupported types and rules that match everything need extra checks.
+```powershell
+cargo test --locked -p wayfinch-core --features blocking --test blocking_examples
+node windows/test-browser.mjs target/optimized-kit/browser blocking
+```
+
+- Start with blocking off. Enable a list close to the 128 KiB limit and visit the first page immediately. Restart the same profile with a URL on the command line. Attach to that startup tab after navigation begins. Both pages must run the control script and keep the matching script off the server.
+- Check [redirects, frames, beacons, link pings and fetches](../windows/test-redirects.mjs) with the feature on, in a private window and after disabling it. Hold a script response while turning blocking off, then redirect it to a previously blocked script.
+- Start dedicated, shared and service workers on the first site, in a frame from the second site, and on the second site alone. The two loopback addresses have opposite domain rules. The embedded workers must follow the first site’s rules, then reverse their results when the second site is opened directly.
+- Navigate away and back. Require a persisted `pageshow` event and check an allowed and a blocked fetch from the restored page. Check a matching and an unmatched `<link rel="prefetch">` as well.
+- Check a top-level navigation, an opaque page with a sandbox policy, data and blob URLs, and the arrival of a WebSocket handshake. The local server declines the handshake.
+- Record time to enable, page load time and 25 sequential fetches per condition. The median and 95th percentile include the browser and, for allowed fetches, the loopback response. They describe this run and do not isolate time spent in the rule engine.
+
+Server logs cannot count checks that never reach the server. [The worker](../windows/browser/packages.cc) emits one `Wayfinch.RequestChecked` event immediately after each engine call when Chromium’s `disabled-by-default-network` category is enabled. Its only arguments are the fixed request type and numeric verdict. The test keeps only the matching events in memory, rejects a partial trace and checks the exact sequence. Two followed redirects must produce allow, allow, block. Repeating the first address with manual redirects must add just one allow. The browser does not enable tracing in ordinary use.
+
+### Recorded run
+
+Two runs on the [optimized Windows build](optimized-build.md#recorded-run) passed on January 1, 2027 (UTC) with a 124,176-byte list. The matching script never reached the server on the first page after enable or on restart. The followed and manual chains produced exactly four verdicts in the expected order. All three worker types followed the top-level site’s rules. Link prefetch, a real back/forward cache restore and disabling during a held redirect passed too.
+
+| Timing in milliseconds | First run | Second run |
+| --- | ---: | ---: |
+| Enable through the feature page | 134.1 | 126.3 |
+| First page after enable | 15.9 | 17.7 |
+| Startup page after restart | 114.0 | 104.9 |
+| Feature off, fetch median / p95 | 1.1 / 3.0 | 1.0 / 2.4 |
+| Allowed fetch median / p95 | 1.4 / 1.8 | 1.3 / 1.6 |
+| Blocked fetch median / p95 | 0.3 / 0.4 | 0.2 / 0.4 |
+
+Page times run from navigation start through the load event. Process launch is outside that interval. Other tests were running on this machine. Use the [performance procedure](performance.md) for benchmark claims.
+
+## Native changes for D3
+
+1. **Keep the full verdict.** `Blocking::Blocks` turns errors into “allow”, and the C interface returns 0 for both “allowed” and “site exception”. D3 needs block, allow, exception and error kept apart, plus the text of the rule that matched. The engine can supply that text if the list is compiled in its debug mode.
+2. **Connect exceptions.** Load `wayfinch_block_exception` and call it on the request worker, so changes and checks stay in order.
+3. **Add a rule check.** Expose the line-by-line verdicts through the core and call it before saving. The engine’s own line parser reports most errors. Invalid regular expressions, spaces, unsupported types and rules that match everything need extra checks.
 
 ## Not verified
 
-- No browser build ran, so the table of checked requests and everything about Shields rests on source code. The existing [redirect test](../windows/test-redirects.mjs) covers scripts, frames, beacons, pings and fetches.
-- Worker behavior, prefetched and prerendered pages, and pages restored from the back/forward cache need D2.
+- A separate check on the component build found speculation rules disabled by the browser preference. Chromium reported `PreloadingDisabled` for prerender and `PrefetchNotEligiblePreloadingDisabled` for speculation prefetch. Link prefetch still ran. No prerendered page was exercised.
+- Exact worker partitioning across subdomains and ports, WebTransport, WebRTC and less common resource types need separate checks.
 - The installed combination of Wayfinch and Shields, on and off, needs D4.

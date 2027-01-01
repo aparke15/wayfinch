@@ -26,6 +26,22 @@ struct Package {
 extern const Package kBlocking;
 extern const Package kRecall;
 
+// Only regular profiles in the browser process need the Rust core. Do not
+// introduce an import in the engine DLL shared with sandboxed child processes.
+class Core {
+ public:
+  static std::unique_ptr<Core> Start();
+
+  decltype(&wayfinch_module_state) state = nullptr;
+  decltype(&wayfinch_module_change) change = nullptr;
+  decltype(&wayfinch_appearance_load) load = nullptr;
+  decltype(&wayfinch_appearance_save) save = nullptr;
+  decltype(&wayfinch_free) free_string = nullptr;
+
+ private:
+  base::ScopedNativeLibrary library_;
+};
+
 // Each handle is destroyed using the exact library that created it, before
 // releasing the library itself.
 class Blocking {

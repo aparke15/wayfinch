@@ -8,7 +8,7 @@ The values live in [identity_channels.json](../windows/identity_channels.json). 
 
 ## The main risk for B2
 
-Today’s identity hooks compile only when `OFFICIAL_BUILD` is **not** defined. In an official build they all fall back to upstream code, where the default profile folder is `%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data`. An official Wayfinch build with the current hooks would open the person’s real Brave profile. The [build file](../windows/browser/BUILD.gn) refuses that configuration today, so this cannot happen until A2 changes it.
+Today’s identity hooks compile only when `OFFICIAL_BUILD` is **not** defined. In an official build they fall back to upstream code, where the default profile folder is `%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data`. An official Wayfinch build with the current hooks would open the person’s real Brave profile. The [build file](../windows/browser/BUILD.gn) refuses that configuration for both the component preview and the [optimized x64 build](optimized-build.md). Both still use the same preview identity. B2 must separate the channels before any beta is installed.
 
 1. Select identity with one explicit build argument, for example `wayfinch_channel = "beta"`. Never infer it from `is_official_build`.
 2. Fail the build if the argument is missing or if any identity hook would compile its upstream branch.

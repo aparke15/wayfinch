@@ -3,13 +3,14 @@
 // disposable profile. Only the loopback fixture serves requests.
 import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
-import {once} from 'node:events';
+import {EventEmitter, once} from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {checkRedirects} from './test-redirects.mjs';
+import {checkBlocking} from './test-blocking.mjs';
 import {checkFeatureDetails} from './test-feature-details.mjs';
 import {checkHome} from './test-home.mjs';
 import {checkNetwork} from './test-network.mjs';
@@ -32,8 +33,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 assert.ok(process.argv[2], 'Pass the path to the staged browser directory');
 const source = path.resolve(process.argv[2]);
 const activity = process.argv[3];
-assert.ok(!activity || ['active', 'idle', 'catalog', 'network', 'sandbox', 'identity'].includes(activity),
-    'Expected active, idle, catalog, network, sandbox or identity');
+const activities = ['active', 'idle', 'catalog', 'network', 'sandbox', 'identity', 'blocking', 'integrity'];
+assert.ok(!activity || activities.includes(activity), 'Expected one of ' + activities.join(', '));
 const kit = path.dirname(source);
 const target = path.join(root, 'target');
 const temp = fs.mkdtempSync(path.join(target, 'wayfinch-test-'));
@@ -78,6 +79,16 @@ function childRoles(pid) {
   }
 }
 
+function browserModules(pid, {renderers = [], expectNoCore = false} = {}) {
+  const output = execFileSync('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-File', path.join(root, 'windows/test-modules.ps1'),
+    '-BrowserProcess', String(pid), '-Executable', exe,
+    ...(renderers.length ? ['-Renderers', renderers.join(',')] : []),
+    ...(expectNoCore ? ['-ExpectNoCore'] : []),
+  ], {encoding: 'utf8', windowsHide: true, timeout: 15000});
+  return output.trim().split(/\r?\n/).filter(Boolean).sort();
+}
+
 let launches = 0;
 async function browser(test, launch = false, data = userData, flags = [], probe = null) {
   const start = launch === 'settings' ? 'wayfinch-settings' : launch === 'features' ? 'wayfinch' : 'newtab';
@@ -85,7 +96,8 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
   const started = performance.now();
   const proc = spawn(exe, [
     '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1' +
+        (activity === 'blocking' ? ', EXCLUDE 127.0.0.2' : ''),
     ...(probe ? probe.flags : ['--disable-background-networking', '--disable-sync',
       '--disable-component-update', '--no-proxy-server']),
     '--user-data-dir=' + data, '--remote-debugging-pipe',
@@ -95,6 +107,7 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
   if (probe) probe.observe(proc.stderr);
   const exited = once(proc, 'exit');
   const pending = new Map();
+  const tracing = new EventEmitter();
   // A utility startup failure can stop the browser between commands. Report
   // that exit directly instead of waiting for a DevTools reply that cannot come.
   function disconnected(error) {
@@ -121,6 +134,7 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
     for (let end; (end = buffer.indexOf('\0')) >= 0;) {
       const {id, result, error, method, params} = JSON.parse(buffer.slice(0, end));
       buffer = buffer.slice(end + 1);
+      if (method?.startsWith('Tracing.')) tracing.emit(method, params);
       if (method === 'Target.targetCreated' || method === 'Target.targetInfoChanged') {
         pages.set(params.targetInfo.targetId, params.targetInfo.url);
       }
@@ -209,12 +223,9 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
   try {
     // A filtered tasklist query can transiently report no match for a DLL
     // already in use. Check the process, base and package paths together.
-    const loaded = name => execFileSync('powershell.exe', [
-      '-NoProfile', '-NonInteractive', '-File', path.join(root, 'windows/test-modules.ps1'),
-      '-BrowserProcess', String(proc.pid), '-Executable', exe,
-    ], {encoding: 'utf8', windowsHide: true, timeout: 15000}).trim().split(/\r?\n/).includes(name);
+    const loaded = name => browserModules(proc.pid).includes(name);
     await send('Target.setDiscoverTargets', {discover: true});
-    await test(open, send, loaded, proc.pid);
+    await test(open, send, loaded, proc.pid, tracing);
     assert.deepEqual(crashes, [], 'Renderer crashed during the test');
     assert.deepEqual(exceptions, [], 'Unexpected page errors in a tab with Runtime enabled');
     passed = true;
@@ -512,10 +523,59 @@ async function checkWindow(open, send, pid) {
   console.log('Native Windows title, toolbar, bookmarks, shortcut visibility, About and menu commands passed');
 }
 
+async function checkCoreIntegrity() {
+  // Corrupt only the test harness's disposable copy. Keep a real profile with
+  // both features enabled so a successful fallback cannot be mistaken for a
+  // fresh browser with no saved choices.
+  assert.equal(app, path.join(temp, 'browser'));
+  const core = path.join(app, 'wayfinch.dll');
+  const original = fs.readFileSync(core);
+  offer('blocking');
+  offer('recall');
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  await browser(async open => {
+    const ui = await settings(open, true);
+    await ui.click('#blocking .install');
+    await ui.js('rules.value = "/banner.js$script"; rules.dispatchEvent(new Event("input"))');
+    await ui.click('#blocking .enable');
+    await ui.click('#recall .install');
+    await ui.click('#recall .enable');
+    await checkRequest(open, true);
+  });
+  const choices = path.join(profile, 'modules.json');
+  const saved = fs.readFileSync(choices);
+  changeOneByte(core);
+  for (const problem of ['modified', 'missing']) {
+    if (problem === 'missing') fs.unlinkSync(core);
+    await browser(async (open, send, loaded, pid) => {
+      const ui = await settings(open, true);
+      assert.ok(await ui.js('!message.hidden && message.textContent.includes("core")'), problem);
+      assert.equal(await ui.js('document.querySelectorAll("#features .actions button").length'), 0);
+      await checkRequest(open, false);
+      browserModules(pid, {expectNoCore: true});
+    });
+    assert.deepEqual(fs.readFileSync(choices), saved, problem + ' core changed the profile');
+  }
+  fs.writeFileSync(core, original, {flag: 'wx'});
+  await browser(async (open, send, loaded) => {
+    await checkRequest(open, true);
+    assert.ok(loaded('blocking') && loaded('recall'));
+    assert.deepEqual(fs.readFileSync(choices), saved);
+  });
+  console.log('Modified and missing cores rejected, saved choices recovered with the original DLL');
+}
+
 async function checkCatalog() {
   const pins = JSON.parse(fs.readFileSync(path.join(kit, 'catalog.json')));
   const modules = ['blocking', 'recall'];
-  const offered = modules.filter(name => Object.hasOwn(pins, name));
+  // A single runtime should also work when only part of its catalog ships.
+  // Vary the files in the disposable copy, leaving the kit and its pins alone.
+  const available = modules.filter(name => Object.hasOwn(pins, name));
+  const selection = process.argv.slice(4);
+  assert.ok(selection.length <= 1 && selection.every(name => name === 'base' || available.includes(name)),
+      'Pass base, a single package from the kit, or omit the selection for the full catalog');
+  const offered = !selection.length ? available : selection[0] === 'base' ? [] : selection;
   for (const name of offered) offer(name);
   const off = 'No optional features are on.';
   const checkOff = loaded => {
@@ -562,7 +622,7 @@ async function checkCatalog() {
   });
   // Installing a package and restarting must never activate it. Check
   // before opening any internal controls, then again after a page load.
-  await browser(async (open, send, loaded) => {
+  await browser(async (open, send, loaded, pid) => {
     checkOff(loaded);
     const openSite = url => open(url, undefined, true);
     await checkRequest(openSite, false);
@@ -579,7 +639,10 @@ async function checkCatalog() {
       }
       await ui.click('#' + name + ' .enable');
     }
-    for (const name of modules) assert.equal(loaded(name), offered.includes(name), name + ' activation');
+    const {processInfo} = await send('SystemInfo.getProcessInfo');
+    const renderers = processInfo.filter(p => p.type === 'renderer').map(p => p.id);
+    assert.ok(renderers.length, 'The isolation check needs a live renderer');
+    assert.deepEqual(browserModules(pid, {renderers}), offered, 'Only enabled modules in the browser');
     await summary(offered.length === 2 ? 'Request blocking and Recall search are on.'
         : offered.includes('blocking') ? 'Request blocking is on.'
         : offered.includes('recall') ? 'Recall search is on. Recording is off.' : off);
@@ -602,7 +665,12 @@ async function run() {
   execFileSync('python', [path.join(root, 'windows', 'packages.py'), '--kit', kit, 'stage', source,
       '--destination', app], {windowsHide: true});
   fs.mkdirSync(packages);
+  if (activity === 'blocking') {
+    offer('blocking');
+    return checkBlocking(browser, settings, userData);
+  }
   if (activity === 'catalog') return checkCatalog();
+  if (activity === 'integrity') return checkCoreIntegrity();
   if (activity === 'identity') return checkDistributionIdentity(browser, app, path.join(temp, 'identity-profile'));
   if (activity === 'network') return checkNetwork(browser, temp, {extended: true});
   server.listen(0, '127.0.0.1');

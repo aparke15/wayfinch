@@ -11,6 +11,11 @@ import subprocess
 import tempfile
 import tomllib
 
+if __package__:
+    from . import static_runtime
+else:
+    import static_runtime
+
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / "target" / "wayfinch-kit"
 MODULES = ("blocking", "recall")
@@ -181,11 +186,19 @@ def _configure_app_container(directory):
                    check=True, stdout=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
 
 
-def stage_browser(source, destination):
-    """Copy just the x64 component runtime into a fresh development folder."""
+def stage_browser(source, destination, *, static=False):
+    """Stage the x64 runtime into a fresh development folder."""
     for name in ("wayfinch.exe", "chrome.dll", "chrome_elf.dll", "wayfinch.dll"):
         if not (source / name).is_file():
             raise ValueError(f"The prepared runtime is missing {name}")
+    # Never fall back to the component wildcards for a static engine output,
+    # even if the caller omitted --static. Existing kits can still be copied.
+    if static or static_runtime.is_static_output(source):
+        files = static_runtime.select(source)
+    else:
+        patterns = ("wayfinch.exe", "*.dll", "*.manifest", "*.pak", "*.bin", "icudtl.dat",
+                    "vk_swiftshader_icd.json", "locales/*.pak")
+        files = [file for pattern in patterns for file in source.glob(pattern)]
     # The GN output has both files. A kit staged from it contains only the
     # Wayfinch copy and can itself be the source for isolated browser tests.
     if (source / "chrome.exe").exists() and digest(source / "chrome.exe") != digest(source / "wayfinch.exe"):
@@ -198,12 +211,10 @@ def stage_browser(source, destination):
     except (OSError, subprocess.CalledProcessError) as exc:
         destination.rmdir()
         raise ValueError("Could not configure Windows AppContainer access to the browser runtime") from exc
-    for pattern in ("wayfinch.exe", "*.dll", "*.manifest", "*.pak", "*.bin", "icudtl.dat",
-                    "vk_swiftshader_icd.json", "locales/*.pak"):
-        for file in source.glob(pattern):
-            output = destination / file.relative_to(source)
-            output.parent.mkdir(exist_ok=True)
-            shutil.copyfile(file, output)
+    for file in files:
+        output = destination / file.relative_to(source)
+        output.parent.mkdir(exist_ok=True)
+        shutil.copyfile(file, output)
 
 
 def deploy(kit, app, selected, remove=False):
@@ -234,7 +245,9 @@ def main():
     make = commands.add_parser("build")
     make.add_argument("modules", nargs="*", metavar="MODULE")
     stage = commands.add_parser("stage")
-    stage.add_argument("app", type=Path, help="Prepared Brave x64 component output")
+    stage.add_argument("app", type=Path, help="Prepared x64 engine output")
+    stage.add_argument("--static", action="store_true",
+                       help="require the optimized test build and its reviewed runtime files")
     stage.add_argument("--destination", type=Path)
     for action in ("install", "remove"):
         command = commands.add_parser(action)
@@ -244,7 +257,7 @@ def main():
     if args.command == "stage":
         if digest(args.app / "wayfinch.dll") != digest(args.kit / "wayfinch.dll"):
             parser.error("The browser and the current kit have different base builds")
-        stage_browser(args.app, args.destination or args.kit / "browser")
+        stage_browser(args.app, args.destination or args.kit / "browser", static=args.static)
         return
     if set(args.modules) - set(MODULES):
         parser.error("Choose from " + ", ".join(MODULES))

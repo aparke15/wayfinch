@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import packages
 import prepare
+import toolbar_art
 
 
 class KitTests(unittest.TestCase):
@@ -393,6 +394,13 @@ class KitTests(unittest.TestCase):
             prepare.stage(output)
             prepare.stage(output)
         self.assertEqual([p.name for p in output.glob("*.dll")], ["wayfinch.dll"])
+        # The renderer shares chrome.dll but must never import the Rust core.
+        self.assertNotIn("wayfinch.dll.lib", (output / "BUILD.gn").read_text(encoding="utf-8"))
+        pins = (output / "package_hashes.h").read_text(encoding="utf-8")
+        self.assertEqual(pins.count("kBaseHash[]"), 1)
+        self.assertIn(hashlib.sha256(b"fixture").hexdigest(), pins)
+        self.assertIn("kBaseBytes = 7;", pins)
+        self.assertEqual((self.kit / "package_hashes.h").read_bytes(), b"fixture")
         preset = (output / "lean.gni").read_text(encoding="utf-8")
         self.assertIn("use_on_device_model_service = false", preset)
         self.assertIn("enable_brave_stats_updater = false", preset)
@@ -425,8 +433,8 @@ class KitTests(unittest.TestCase):
         self.assertNotIn("wayfinchHome", features)
         self.assertEqual(artwork.count('/lockup-dark.svg", R"WF('), 8)
         colors = (output / "toolbar_colors.h").read_text(encoding="utf-8")
+        self.assertEqual(colors, toolbar_art.generate())
         self.assertEqual(colors.count('  {"'), 8)
-        self.assertTrue(colors.split("kToolbarPalettes[] = {")[1].lstrip().startswith('{"Saffron"'))
         for palette in json.loads((packages.ROOT / "brand/Colors.json").read_text(encoding="utf-8")):
             self.assertIn(f'  {{"{palette}",', colors)
             self.assertIn(f'"{palette.lower()}/mark.svg"', artwork)

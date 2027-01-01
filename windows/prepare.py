@@ -14,7 +14,7 @@ import shell_identity
 import stability_identity
 import toolbar_art
 import version_identity
-from packages import KIT, ROOT
+from packages import KIT, ROOT, digest
 
 CLIENT = "browser/brave_content_browser_client.cc"
 CONFIG = "chromium_src/chrome/browser/ui/webui/chrome_web_ui_configs.cc"
@@ -439,8 +439,16 @@ def stage(destination):
     for file in (ROOT / "windows" / "browser").iterdir():
         if file.is_file():
             shutil.copyfile(file, destination / file.name)
-    for file in ["wayfinch.dll", "wayfinch.dll.lib", "package_hashes.h"]:
-        shutil.copyfile(KIT / file, destination / file)
+    core = destination / "wayfinch.dll"
+    shutil.copyfile(KIT / core.name, core)
+    # Pin the exact browser-only core alongside the optional packages. Keep
+    # the kit's original header intact for offline package verification.
+    pins = (KIT / "package_hashes.h").read_text(encoding="utf-8")
+    (destination / "package_hashes.h").write_text(
+        f"{pins.rstrip()}\n"
+        f'inline constexpr char kBaseHash[] = "{digest(core)}";\n'
+        f"inline constexpr int kBaseBytes = {core.stat().st_size};\n",
+        encoding="utf-8", newline="\n")
     shutil.copyfile(ROOT / "bindings/include/wayfinch.h", destination / "wayfinch.h")
     (destination / "resources.h").write_text(resources(), encoding="utf-8", newline="\n")
     (destination / "toolbar_colors.h").write_text(toolbar_art.generate(), encoding="utf-8",

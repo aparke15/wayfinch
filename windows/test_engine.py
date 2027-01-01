@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 import engine
@@ -112,6 +113,37 @@ class SetupTests(unittest.TestCase):
             engine.configure(out)
             self.assertEqual((out / "args.gn").read_text(encoding="utf-8").splitlines(),
                              ['import("//out/Wayfinch/args_generated.gni")', engine.LEAN])
+
+    def test_link_modes_use_separate_outputs_and_keep_the_preview_channel(self):
+        for static, config, directory in [(False, "Component", "Wayfinch"),
+                                          (True, "Static", "WayfinchStatic")]:
+            with (self.subTest(config), tempfile.TemporaryDirectory() as temp,
+                  patch.object(engine, "check_root"), patch.object(engine, "check_tools"),
+                  patch.object(engine, "check_checkout"), patch.object(engine, "tool", return_value="node"),
+                  patch.object(engine, "run") as run,
+                  patch.object(engine, "output", return_value="Validated. 0 file(s) would change.")):
+                root = Path(temp)
+                engine.build(root, root / "vs", root / "kit", 4, static=static)
+                before, prepare, build = [call.args[0] for call in run.call_args_list]
+                self.assertEqual(before[:-1], build[:len(before) - 1])
+                self.assertEqual(before[2:5], [config, "-C", directory])
+                self.assertEqual(before[-1], "--prepare_only")
+                self.assertEqual(prepare[-2:], ["--kit", root / "kit"])
+                self.assertEqual(build[-3:], ["--target=wayfinch", "--ninja", "j:4"])
+                self.assertNotIn("Release", build)
+                self.assertNotIn("--channel", build)
+                for setting in ("--skip_signing", "wayfinch_static_build:true",
+                                "dcheck_always_on:false", "enable_updater:false"):
+                    self.assertEqual(setting in build, static, setting)
+                args = (root / "src/out" / directory / "args.gn").read_text(encoding="utf-8")
+                self.assertEqual(args.splitlines(),
+                                 [f'import("//out/{directory}/args_generated.gni")', engine.LEAN])
+
+    def test_invalid_job_limit_stops_before_preparing_the_engine(self):
+        root = Path("D:/engine") if engine.os.name == "nt" else Path("/engine")
+        for jobs in (0, -1):
+            with self.subTest(jobs), self.assertRaisesRegex(SystemExit, "--jobs"):
+                engine.build(root, root / "vs", root / "kit", jobs, static=True)
 
     def test_versions(self):
         self.assertEqual(engine.version("v26.15.0"), (26, 15, 0))

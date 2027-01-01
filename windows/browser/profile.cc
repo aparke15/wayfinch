@@ -77,6 +77,7 @@ class Worker {
 
   base::DictValue Inspect() {
     base::DictValue result;
+    result.Set("coreUnavailable", !core_);
     result.Set("appearance", Appearance({}));
     result.Set("blocking", Status(kBlocking, blocking_active_));
     result.Set("recall", Status(kRecall, !!recall_));
@@ -95,26 +96,27 @@ class Worker {
   base::DictValue Appearance(base::DictValue change) const {
     // CSS resolves system appearance live. Only the saved mode is needed.
     base::DictValue choice;
-    std::unique_ptr<char, decltype(&wayfinch_free)> json(
-        wayfinch_appearance_load(profile_.c_str(), 0), &wayfinch_free);
-    if (json) {
-      auto data = base::JSONReader::ReadDict(json.get(), base::JSON_PARSE_RFC);
-      if (data && data->FindDict("appearance")) {
-        choice = std::move(*data->FindDict("appearance"));
+    if (core_) {
+      std::unique_ptr<char, decltype(&wayfinch_free)> json(
+          core_->load(profile_.c_str(), 0), core_->free_string);
+      if (json) {
+        auto data = base::JSONReader::ReadDict(json.get(), base::JSON_PARSE_RFC);
+        if (data && data->FindDict("appearance")) {
+          choice = std::move(*data->FindDict("appearance"));
+        }
       }
     }
     if (choice.empty()) {
       choice.Set("palette", "Saffron");
       choice.Set("mode", "system");
       choice.Set("unreadable", true);
-    } else if (!change.empty()) {
+    } else if (core_ && !change.empty()) {
       // Serialize the read, merge and save on this worker. A mode change
       // cannot undo a newer palette from another window, or vice versa.
       auto updated = choice.Clone();
       updated.Merge(std::move(change));
       auto encoded = base::WriteJson(updated);
-      if (encoded &&
-          wayfinch_appearance_save(profile_.c_str(), encoded->c_str()) == 0) {
+      if (encoded && core_->save(profile_.c_str(), encoded->c_str()) == 0) {
         choice = std::move(updated);
       }
     }
@@ -137,7 +139,7 @@ class Worker {
     }
     std::unique_ptr<Blocking> next_blocking;
     const bool changed =
-        package && Apply(*package, action, rules, next_blocking);
+        core_ && package && Apply(*package, action, rules, next_blocking);
     const bool publish = changed && package == &kBlocking;
     if (publish) {
       blocking_active_ = !!next_blocking;
@@ -213,7 +215,7 @@ class Worker {
 
  private:
   int State(const Package& package) const {
-    return wayfinch_module_state(profile_.c_str(), package.id);
+    return core_ ? core_->state(profile_.c_str(), package.id) : -1;
   }
 
   base::DictValue Status(const Package& package, bool active) const {
@@ -222,7 +224,7 @@ class Worker {
     bool available = package.Available();
     result.Set("available", available);
     result.Set("bytes", package.bytes);
-    result.Set("canInstall", !available && package.CanInstall());
+    result.Set("canInstall", core_ && !available && package.CanInstall());
     result.Set("active", active);
     return result;
   }
@@ -265,9 +267,9 @@ class Worker {
         return false;
       }
     }
-    if (wayfinch_module_change(
-            profile_.c_str(), package.id, action,
-            action == WAYFINCH_INSTALL || action == WAYFINCH_ENABLE) < 0) {
+    const bool prepared =
+        action == WAYFINCH_INSTALL || action == WAYFINCH_ENABLE;
+    if (core_->change(profile_.c_str(), package.id, action, prepared) < 0) {
       return false;
     }
     if (&package == &kRecall) {
@@ -278,6 +280,7 @@ class Worker {
 
   const base::FilePath directory_;
   const std::string profile_;
+  const std::unique_ptr<Core> core_ = Core::Start();
   bool blocking_active_ = false;
   std::unique_ptr<Recall> recall_;
   std::string capture_error_;

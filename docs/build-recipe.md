@@ -4,7 +4,9 @@ This recipe rebuilds the Windows preview from public sources. On December 31, 20
 
 **The rebuild matches.** Of the 590 browser files in the package, 584 are byte-identical and the other six differ only because the folders have different names. [Every difference](#differences-from-the-preview) is listed below. The three Rust DLLs are byte-identical.
 
-**It needs one source fix.** Without [a small patch](#the-patch), the merged browser code does not compile in a normal engine build.
+**Only the historical preview needs [the patch](#the-patch).** For a current build, use the working tree's sources directly. The [toolbar generator](../windows/toolbar_art.py) now creates a `std::array` that works with Chromium's buffer checks.
+
+For an optimized x64 build of the current sources, follow the [non-component build and verification steps](optimized-build.md). Those steps use a separate engine output and preserve the preview identity.
 
 ## What the preview is
 
@@ -104,7 +106,7 @@ The build script runs Brave's `Component` configuration with the `development` c
 
 [`engine-clean-build.patch`](../windows/engine-clean-build.patch) marks five array lookups in `toolbar_theme.cc` as reviewed. Chromium treats unchecked array access as an error in its own source tree. The preview's script compiled Wayfinch's files from a folder outside that tree, where the check cannot run. Its compile log says so: `[unsafe-buffers] file '…/toolbar_theme.cc' bad test`.
 
-The patch silences the check and leaves the generated code alone, which keeps the comparison exact. For `main`, a bounds-checked `std::array` in [the generated color table](../windows/toolbar_art.py) would be a better fix.
+The patch keeps the old generated code for the byte comparison. Apply it only to the `7e9d09d0` checkout in step 1. Current builds use `std::to_array` to infer the number of palettes and retain the Saffron fallback. All five lookups compile without `UNSAFE_BUFFERS`.
 
 ## Differences from the preview
 
@@ -158,4 +160,4 @@ The two packages share every other browser file.
 - **Two runs of one build.** The first run stopped on the error above after 59,877 steps. The second run applied the patch and continued.
 - **The core-only host.** We rebuilt 0.1.0.3. The 0.1.0.2 `chrome.dll` contains different package hashes and was not rebuilt.
 - **The `depot_tools` pin.** The recorded build got this commit because it was the newest that day. We added the pin afterwards and tested that step on its own.
-- **Later sources.** This describes a development build. [A2](windows-mvp-work.md) owns the release configuration.
+- **Later sources.** The hashes above apply to the historical component build. The [optimized build](optimized-build.md) has its own runtime and checks.

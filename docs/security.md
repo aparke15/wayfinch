@@ -6,6 +6,14 @@ The shared Rust library makes decisions on facts supplied by the browser process
 
 Use a trusted build directory that other users cannot modify. [Staging](../windows/packages.py) sets inheritable read and execute access for Chromium’s two installer capabilities, `chromeInstallFiles` and `lpacChromeInstallFiles`, on the new runtime directory before copying files. This lets sandboxed helpers open their executable and libraries. Staging leaves the parent, package source and sibling profiles alone. Keep all user data outside the runtime directory. These grants do not protect the kit against other processes that already have write access.
 
+### Browser-only libraries
+
+The browser and its sandboxed children share `chrome.dll`. Linking the Rust core directly into that image would make every renderer load it. Chromium's Windows code integrity policy rejected that dependency in the optimized build. The [profile worker](../windows/browser/profile.cc) now loads the core in the browser process. No renderer policy exception is needed.
+
+[Preparation](../windows/prepare.py) pins the size and SHA-256 digest of the base DLL in the engine. The [loader](../windows/browser/packages.cc) opens the fixed `wayfinch.dll` beside the executable, verifies the file and keeps it open through loading. The library must provide the expected ABI, a zero feature mask and every required core function. Only the core can look for its runtime dependencies beside the executable as well as in the Windows system directory.
+
+If the core is missing or fails verification, neither optional package starts. Features reports the problem and leaves the saved choices alone. The [integrity test](../windows/test-browser.mjs) exercises this on a disposable copy. The [module check](../windows/test-modules.ps1) also inspects the live renderers of the test browser for all three Wayfinch libraries.
+
 ### Network sandbox
 
 A [source hook](../windows/prepare.py) asks the engine to run its network service in an AppContainer by default. Chromium leaves this off in the pinned source. The default applies on every launch and needs no switch. These conditions still decide whether the service is sandboxed:
@@ -27,7 +35,7 @@ The [startup test](windows.md#startup-connections) checks destinations and compo
 
 Only the browser’s trusted feature page can request a feature installation or activation. The Windows adapter checks the committed internal page. Feature changes, search, recording controls, result opening and deletion on that page each consume a transient user activation. The native app menu can also stop an active recording. Closing the last regular window for the profile revokes recording even when a private window keeps the process alive. Private contexts have no Wayfinch profile adapter. Ordinary web content receives no package loader, file picker, key or native handle.
 
-The [development loader](../windows/browser/packages.cc) accepts fixed filenames with sizes and SHA-256 digests compiled into the host. It verifies the staged copy and rechecks before loading. Only the application’s installed directory is executable through this loader. The host uses an absolute path and restricts dependency lookup to the Windows system directory following [Microsoft’s DLL loading guidance](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-security). A profile cannot specify a DLL path. Native code runs with browser privileges. This design assumes a trusted application directory and build. It does not sandbox plugins or establish the identity of a publisher. The [distribution section](#windows-distribution) covers signed packages, manual updates and rollback in the developer preview. Publisher signing and independent review remain release work.
+The [development loader](../windows/browser/packages.cc) accepts fixed filenames with sizes and SHA-256 digests compiled into the host. It verifies the staged copy and rechecks before loading. Optional packages can run only from the application’s installed modules directory. For these packages the host uses an absolute path and restricts dependency lookup to the Windows system directory following [Microsoft’s DLL loading guidance](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-security). A profile cannot specify a DLL path. Native code runs with browser privileges. This design assumes a trusted application directory and build. It does not sandbox plugins or establish the identity of a publisher. The [distribution section](#windows-distribution) covers signed packages, manual updates and rollback in the developer preview. Publisher signing and independent review remain release work.
 
 ## Windows distribution
 

@@ -66,6 +66,9 @@ impl Blocker {
 
     pub fn check(&self, url: &str, top: &str, kind: &str, method: &str) -> Result<Decision, Error> {
         let page = web_url(top).ok_or(Error::Page)?;
+        // Match what the server receives. A fragment can change an anchored
+        // rule, but only a literal '#' ends the request URL (never '%23').
+        let url = url.split_once('#').map_or(url, |(request, _)| request);
         let req = Request::new(url, top, kind, method).map_err(|_| Error::Request)?;
         if self.exceptions.contains(&page.origin()) {
             return Ok(Decision::SiteException);

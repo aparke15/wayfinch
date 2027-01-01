@@ -196,5 +196,5 @@ None of these tests cover real shortcuts, Windows registration or the default br
 - **Privacy.** Review the files that `release-check.txt` lists for build paths. The build command [refuses only certain paths](#3-build-the-zip).
 - **Identity.** Give the beta its own [names, profile folder and registry keys](windows-identity.md) before it can run beside the preview.
 - **Brave names and services.** Review the [remaining Brave names, pages and services](windows.md#how-much-is-brave) and the rights to use the branding.
-- **Engine build.** The build steps produce a development component build. Prepare and test a release configuration. The product name and default browser changes are switched off in official engine builds today.
+- **Engine build.** The preview uses a development component build. The [optimized x64 build](optimized-build.md) retains the preview identity and is for internal tests. An official engine build would bypass the profile, product name and default browser hooks. Complete [channel separation](windows-identity.md#the-main-risk-for-b2) before distribution.
 - **Testing.** Exercise install, update, going back and uninstall on clean Windows accounts with each feature combination. Finish the independent review and the other checks in the [roadmap](roadmap.md#phase-2--windows-under-development).

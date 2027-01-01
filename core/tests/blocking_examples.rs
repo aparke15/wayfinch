@@ -148,15 +148,22 @@ fn a_bad_line_does_not_disable_its_neighbors_or_fail_the_list() {
     assert_eq!(ad("||ads.example^$scripts"), "allow");
 }
 
-/// A known gap. The page picks the fragment and it is never sent, but an
-/// end-anchored rule sees it. Remove the fragment before the check, then
-/// change the second verdict to "block".
+/// Fragments never reach the server. Paths and queries, including an encoded
+/// number sign, still distinguish different requests.
 #[test]
-fn a_fragment_currently_escapes_an_end_anchor() {
-    let blocker = Blocker::new("||ads.example/ad.js|").unwrap();
+fn end_anchors_match_the_request_sent_over_the_network() {
+    let blocker = Blocker::new("||ads.example/ad.js|\n||ads.example/keep.js?key=%23|").unwrap();
     let check = |url| verdict(&blocker, url, "https://site.example/", "script", "GET");
-    assert_eq!(check("https://ads.example/ad.js"), "block");
-    assert_eq!(check("https://ads.example/ad.js#x"), "allow");
+    for url in [
+        "https://ads.example/ad.js",
+        "https://ads.example/ad.js#",
+        "https://ads.example/ad.js#x#y",
+        "https://ads.example/keep.js?key=%23#x",
+    ] {
+        assert_eq!(check(url), "block", "{url}");
+    }
+    assert_eq!(check("https://ads.example/ad.js?x#y"), "allow");
+    assert_eq!(check("https://ads.example/ad.js%23x"), "allow");
 }
 
 #[test]

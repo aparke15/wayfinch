@@ -2,7 +2,9 @@
 """Fetch, build and compare the pinned Brave engine. See docs/build-recipe.md.
 
   engine.py fetch ROOT              clone and sync the pinned revisions into ROOT/src
-  engine.py build ROOT --kit KIT    prepare the hooks, then build the wayfinch target
+  engine.py build ROOT --kit KIT    build the development component browser
+  engine.py build ROOT --kit KIT --static
+                                    build an optimized non-component test browser
   engine.py compare OLD NEW         explain differences between two browser folders
 
 ROOT must be new and outside your home folder, because the engine embeds its path.
@@ -30,9 +32,11 @@ DEPOT_TOOLS_COMMIT = "5155865cca5e79641f6f1c731279a428e2aa1b63"
 NODE = (26, 13, 1)
 PNPM = (11, 28, 11)
 OUT = "Wayfinch"
+STATIC_OUT = "WayfinchStatic"
 LEAN = 'import("//wayfinch/lean.gni")'
-# Symbols are not shipped. Everything else comes from Brave's Component defaults and lean.gni.
+# Both link modes use lean.gni and omit symbols from the runtime.
 GN = ("symbol_level:0", "blink_symbol_level:0", "v8_symbol_level:0")
+STATIC_GN = ("wayfinch_static_build:true", "dcheck_always_on:false", "enable_updater:false")
 # Git settings for this process only. Chromium needs long paths and unconverted line endings.
 GIT = {"core.autocrlf": "false", "core.filemode": "false", "core.longpaths": "true"}
 
@@ -130,32 +134,44 @@ def check_checkout(src, env):
     print("Pinned revisions checked", flush=True)
 
 
+def build_arguments(out):
+    generated = f'import("//out/{out.name}/args_generated.gni")'
+    return f"{generated}\n{LEAN}\n"
+
+
 def configure(out):
     """Add the lean preset where Brave's build script keeps it."""
     out.mkdir(parents=True, exist_ok=True)
-    args = out / "args.gn"
-    generated = f'import("//out/{out.name}/args_generated.gni")'
-    args.write_text(f"{generated}\n{LEAN}\n", encoding="utf-8", newline="\n")
+    (out / "args.gn").write_text(build_arguments(out), encoding="utf-8", newline="\n")
 
 
-def build(root, vs, kit, jobs):
+def build(root, vs, kit, jobs, *, static=False):
     check_root(root)
+    if jobs < 1:
+        fail("--jobs must be positive")
     src = root / "src"
     env = environment(root, vs)
     check_tools(env)
     check_checkout(src, env)
     node, script = tool("node", env), "build/commands/scripts/build.ts"
+    # Brave's Release configuration selects its official identity. Static
+    # keeps Wayfinch's development profile and does not enable Brave updates.
+    out = STATIC_OUT if static else OUT
+    command = [node, script, "Static" if static else "Component", "-C", out]
+    if static:
+        command.append("--skip_signing")
     prepare = [sys.executable, "-B", Path(__file__).with_name("prepare.py"), src, "--kit", kit]
     # Brave copies its branding first. The hooks edit some of the same folders.
-    run([node, script, "Component", "-C", OUT, "--prepare_only"], src / "brave", env)
+    run([*command, "--prepare_only"], src / "brave", env)
     run(prepare, None, env)
-    configure(src / "out" / OUT)
-    options = [part for value in GN for part in ("--gn", value)]
-    run([node, script, "Component", "-C", OUT, "--force_gn_gen", *options, "--target=wayfinch",
+    configure(src / "out" / out)
+    flags = GN + STATIC_GN if static else GN
+    options = [part for value in flags for part in ("--gn", value)]
+    run([*command, "--force_gn_gen", *options, "--target=wayfinch",
          "--ninja", f"j:{jobs}"], src / "brave", env)
     if " 0 file(s)" not in output([str(c) for c in [*prepare, "--check"]], None, env):
         fail("the build replaced some hooks. Do not stage this output")
-    print(f"Built {src / 'out' / OUT}", flush=True)
+    print(f"Built {src / 'out' / out}", flush=True)
 
 
 # Compare ----------------------------------------------------------------------
@@ -292,6 +308,8 @@ def main():
     one.add_argument("root", type=Path)
     one.add_argument("--kit", type=Path, required=True, help="kit made by packages.py build")
     one.add_argument("--jobs", type=int, default=16)
+    one.add_argument("--static", action="store_true",
+                     help="optimized development build in out/WayfinchStatic, no publisher signing")
     one.add_argument("--vs", type=Path, help="Visual Studio 2026 folder")
     one = commands.add_parser("compare")
     one.add_argument("old", type=Path, help="browser folder, kit or Wayfinch.wfu")
@@ -300,7 +318,7 @@ def main():
     if args.command == "fetch":
         fetch(args.root, visual_studio(args.vs))
     elif args.command == "build":
-        build(args.root, visual_studio(args.vs), args.kit.resolve(), args.jobs)
+        build(args.root, visual_studio(args.vs), args.kit.resolve(), args.jobs, static=args.static)
     else:
         print(json.dumps(compare(args.old, args.new), indent=1))
 

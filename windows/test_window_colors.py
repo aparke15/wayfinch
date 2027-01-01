@@ -122,7 +122,12 @@ class WindowColorTests(unittest.TestCase):
         fields = re.search(r"struct WindowColors \{ SkColor ([^;]+);", header)[1]
         self.assertEqual(tuple(fields.split(", ")), WindowColors._fields)
 
-        table = header.split("kToolbarPalettes[] = {")[1].split("};")[0]
+        # Chromium rejects runtime indexing into a raw C array in toolbar_theme.cc.
+        self.assertIn("#include <array>", header)
+        self.assertNotIn("UNSAFE_BUFFERS", NATIVE)
+        declaration = "inline constexpr auto kToolbarPalettes = std::to_array<ToolbarPalette>({"
+        self.assertIn(declaration, header)
+        table = header.split(declaration, 1)[1].split("});", 1)[0]
         entries = re.findall(r'\{"(\w+)",(.*?)\}\}?,(?=\s*(?:\{"|$))', table, re.DOTALL)
         # Saffron is the native fallback; the rest keep their source order.
         self.assertEqual([name for name, _ in entries],

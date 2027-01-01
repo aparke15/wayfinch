@@ -18,6 +18,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "base/trace_event/trace_event.h"
 #include "crypto/hash.h"
 #include "crypto/random.h"
 #include "wayfinch/package_hashes.h"
@@ -29,12 +30,17 @@ const Package kRecall{"recall", "recall.dll", kRecallHash, kRecallBytes,
                       WAYFINCH_RECALL};
 
 namespace {
+constexpr Package kBase{"base", "wayfinch.dll", kBaseHash, kBaseBytes, 0};
+
 // The portable development kit has a browser/ directory and a separate
 // packages/ directory. Never execute from the latter or from a profile.
 base::FilePath Location(const Package& package, bool installed) {
   base::FilePath app;
   if (!*package.digest || !base::PathService::Get(base::DIR_EXE, &app)) {
     return {};
+  }
+  if (&package == &kBase) {
+    return installed ? app.AppendASCII(package.filename) : base::FilePath();
   }
   auto directory = installed ? app.AppendASCII("wayfinch-modules")
                              : app.DirName().AppendASCII("packages");
@@ -148,8 +154,14 @@ base::ScopedNativeLibrary Package::Load() const {
   if (!Verify(*this, path, file)) {
     return {};
   }
-  base::ScopedNativeLibrary lib(::LoadLibraryExW(path.value().c_str(), nullptr,
-                                                 LOAD_LIBRARY_SEARCH_SYSTEM32));
+  // The core uses the C runtime shipped beside the executable. Optional
+  // packages must never search their own writable folder for dependencies.
+  DWORD flags = LOAD_LIBRARY_SEARCH_SYSTEM32;
+  if (this == &kBase) {
+    flags |= LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR;
+  }
+  base::ScopedNativeLibrary lib(
+      ::LoadLibraryExW(path.value().c_str(), nullptr, flags));
   if (!lib.is_valid()) {
     return {};
   }
@@ -162,6 +174,25 @@ base::ScopedNativeLibrary Package::Load() const {
     return {};
   }
   return lib;
+}
+
+std::unique_ptr<Core> Core::Start() {
+  auto core = std::make_unique<Core>();
+  auto& lib = core->library_;
+  lib = kBase.Load();
+  if (!lib.is_valid()) {
+    return nullptr;
+  }
+  core->state = Symbol<decltype(state)>(lib, "wayfinch_module_state");
+  core->change = Symbol<decltype(change)>(lib, "wayfinch_module_change");
+  core->load = Symbol<decltype(load)>(lib, "wayfinch_appearance_load");
+  core->save = Symbol<decltype(save)>(lib, "wayfinch_appearance_save");
+  core->free_string = Symbol<decltype(free_string)>(lib, "wayfinch_free");
+  if (!core->state || !core->change || !core->load || !core->save ||
+      !core->free_string) {
+    return nullptr;
+  }
+  return core;
 }
 
 Blocking::Blocking() = default;
@@ -196,8 +227,15 @@ bool Blocking::Blocks(const std::string& url,
                       const std::string& top,
                       const std::string& kind,
                       const std::string& method) const {
-  return check_(engine_.get(), url.c_str(), top.c_str(), kind.c_str(),
-                method.c_str()) == 1;
+  const auto decision = check_(engine_.get(), url.c_str(), top.c_str(),
+                               kind.c_str(), method.c_str());
+  // Count actual engine calls, including errors, after any startup wait.
+  // Kind comes from the fixed list in filter.cc. Never trace addresses,
+  // rule text, methods or other page data.
+  TRACE_EVENT_INSTANT(TRACE_DISABLED_BY_DEFAULT("network"),
+                      "Wayfinch.RequestChecked", "kind", kind, "decision",
+                      decision);
+  return decision == 1;
 }
 
 Recall::Recall() = default;

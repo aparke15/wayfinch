@@ -2,6 +2,8 @@
 
 **Status · Proposal for the owner's signature. Not reviewed and not legal advice.** Sources were checked on December 31, 2026. This paper separates what a rule says from my reading of it. A qualified reviewer must confirm the readings before a public beta.
 
+**Decided since.** On 1 January 2027 the owner chose DuckDuckGo instead of Brave Search as the starting engine. Read "Brave Search" as today's behavior below, and see the [planned change](own-services.md#search).
+
 ## Recommendation
 
 1. **Launch first in Canada and the United Kingdom. Add the United States when one open question about California is closed.** Leave every other region out of the first launch.

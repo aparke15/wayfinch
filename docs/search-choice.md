@@ -4,6 +4,8 @@ The inline picker in **Quick setup** is a development convenience. It changes th
 
 This note covers the pinned sources the [Windows hooks](windows.md) target: Brave Core 1.104.24 on Chromium 160.0.8195.60. Engine paths are relative to the Chromium `src` directory, and line numbers apply only to that pair. The findings come from reading source. [Verification](#verification) lists what has also been checked in a browser, and what has not.
 
+**Planned change.** The owner chose DuckDuckGo as the starting engine for new profiles. This note describes the current build, which still starts on Brave Search in the launch countries. See the [proposed patch](own-services.md#the-patch).
+
 ## Two separate paths
 
 | | Wayfinch pickers | Upstream choice screen |

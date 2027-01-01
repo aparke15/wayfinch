@@ -339,7 +339,7 @@ export async function checkRecovery(browser, data) {
         delay(3000),
         retry(() => assert.equal(prefs(first.folder).profile.exit_type, 'Crashed')),
       ]);
-    }, false, data, flags(first), null, true);
+    }, false, data, flags(first), null, {interrupt: true});
 
     assert.equal(prefs(first.folder).profile.exit_type, 'Crashed');
     const journal = sessions();

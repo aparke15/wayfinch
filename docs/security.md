@@ -27,6 +27,8 @@ To check a running browser, open `brave://sandbox/` and find the **Network Servi
 
 The [sandbox check](windows.md#verification) requires an AppContainer on first start, restart and private start. The separate `permissions` check interrupts a connected service in a disposable copy. Its [Windows helper](../windows/test-network-restart.ps1) checks the test directory, executable, parent, network utility role and private debugging pipe first. A loopback request must then succeed in a new sandboxed process, a denied permission must stay denied, and the sandbox must survive the next browser start. This does not test a failure before connection or the Windows network sandbox policy. A passing result applies to that kit and computer.
 
+The [two-build profile check](offline-features.md#use-a-profile-across-two-builds) verifies a previous kit’s location denial and network sandbox on both sides of a build change.
+
 ### Startup traffic
 
 The [startup test](windows.md#startup-connections) checks destinations and component IDs under blocked network conditions. It cannot establish what would be sent after a successful response.

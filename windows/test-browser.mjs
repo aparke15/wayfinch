@@ -14,6 +14,7 @@ import {checkBlocking} from './test-blocking.mjs';
 import {checkRuleEditor} from './test-rules.mjs';
 import {checkDelivery} from './test-delivery.mjs';
 import {checkPauses} from './test-pauses.mjs';
+import {checkTransition} from './test-transition.mjs';
 import {checkFeatureDetails} from './test-feature-details.mjs';
 import {checkHome} from './test-home.mjs';
 import {checkNetwork} from './test-network.mjs';
@@ -37,7 +38,7 @@ assert.ok(process.argv[2], 'Pass the path to the staged browser directory');
 const source = path.resolve(process.argv[2]);
 const activity = process.argv[3];
 const activities = ['active', 'idle', 'catalog', 'delivery', 'pauses', 'network', 'sandbox', 'permissions', 'identity',
-  'startup', 'recovery', 'blocking', 'rules', 'integrity'];
+  'startup', 'recovery', 'transition', 'blocking', 'rules', 'integrity'];
 assert.ok(!activity || activities.includes(activity), 'Expected one of ' + activities.join(', '));
 const kit = path.dirname(source);
 const target = path.join(root, 'target');
@@ -45,6 +46,7 @@ const temp = fs.mkdtempSync(path.join(target, 'wayfinch-test-'));
 // The standalone sandbox check must see the permissions of the supplied
 // runtime. Restaging it would silently fix a missing installer grant.
 const app = activity === 'sandbox' ? source : path.join(temp, 'browser');
+const previousApp = path.join(temp, 'previous', 'browser');
 const exe = path.join(app, 'wayfinch.exe');
 const packages = path.join(temp, 'packages');
 const installed = path.join(app, 'wayfinch-modules');
@@ -65,7 +67,7 @@ function changeOneByte(file) {
 
 // After a stalled shutdown, name only the roles of this browser's own children.
 // Command lines stay inside the bounded query and its errors are never shown.
-function childRoles(pid) {
+function childRoles(pid, executable) {
   const query = `$ErrorActionPreference = 'Stop'
     Get-CimInstance Win32_Process -Filter 'ParentProcessId=${pid}' -OperationTimeoutSec 5 |
       Where-Object { $_.ExecutablePath -eq $env:WAYFINCH_TEST_EXE } | ForEach-Object {
@@ -76,17 +78,17 @@ function childRoles(pid) {
   try {
     return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], {
       encoding: 'utf8', windowsHide: true, timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'],
-      env: {...process.env, WAYFINCH_TEST_EXE: exe},
+      env: {...process.env, WAYFINCH_TEST_EXE: executable},
     }).trim().split(/\s+/).join(', ') || 'none';
   } catch {
     return 'unavailable';
   }
 }
 
-function browserModules(pid, {renderers = [], expectNoCore = false} = {}) {
+function browserModules(pid, {renderers = [], expectNoCore = false, executable = exe} = {}) {
   const output = execFileSync('powershell.exe', [
     '-NoProfile', '-NonInteractive', '-File', path.join(root, 'windows/test-modules.ps1'),
-    '-BrowserProcess', String(pid), '-Executable', exe,
+    '-BrowserProcess', String(pid), '-Executable', executable,
     ...(renderers.length ? ['-Renderers', renderers.join(',')] : []),
     ...(expectNoCore ? ['-ExpectNoCore'] : []),
   ], {encoding: 'utf8', windowsHide: true, timeout: 15000});
@@ -94,7 +96,10 @@ function browserModules(pid, {renderers = [], expectNoCore = false} = {}) {
 }
 
 let launches = 0;
-async function browser(test, launch = false, data = userData, flags = [], probe = null, interrupt = false) {
+async function browser(test, launch = false, data = userData, flags = [], probe = null,
+    {interrupt = false, previous = false} = {}) {
+  if (previous) assert.equal(activity, 'transition');
+  const executable = previous ? path.join(previousApp, 'wayfinch.exe') : exe;
   if (interrupt) {
     assert.equal(activity, 'recovery');
     assert.equal(app, path.join(temp, 'browser'));
@@ -103,7 +108,7 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
   const start = launch === 'settings' ? 'wayfinch-settings' : launch === 'features' ? 'wayfinch' : 'newtab';
   const index = ++launches;
   const started = performance.now();
-  const proc = spawn(exe, [
+  const proc = spawn(executable, [
     '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1' +
         (activity === 'blocking' ? ', EXCLUDE 127.0.0.2' : ''),
@@ -232,7 +237,7 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
   try {
     // A filtered tasklist query can transiently report no match for a DLL
     // already in use. Check the process, base and package paths together.
-    const loaded = name => browserModules(proc.pid).includes(name);
+    const loaded = name => browserModules(proc.pid, {executable}).includes(name);
     await send('Target.setDiscoverTargets', {discover: true});
     await test(open, send, loaded, proc.pid, tracing);
     assert.deepEqual(crashes, [], 'Renderer crashed during the test');
@@ -260,7 +265,7 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
       console.error('Stalled browser shutdown: launch ' + index + ', profile ' + path.basename(data) +
           ', start ' + start + (probe ? ', network test' : '') + ', Browser.close ' + close +
           ', pid ' + proc.pid + ', ' + seconds(closing) + ' after close, ' + seconds(started) +
-          ' after launch, children: ' + childRoles(proc.pid));
+          ' after launch, children: ' + childRoles(proc.pid, executable));
       proc.kill();
     }
     const [code, signal] = await exited;
@@ -713,9 +718,23 @@ async function run() {
     await once(server, 'listening');
     return checkSandbox();
   }
-  execFileSync('python', [path.join(root, 'windows', 'packages.py'), '--kit', kit, 'stage', source,
-      '--destination', app], {windowsHide: true});
+  function copyRuntime(from, to) {
+    execFileSync('python', [path.join(root, 'windows', 'packages.py'), '--kit', path.dirname(from),
+      'stage', from, '--destination', to], {windowsHide: true});
+  }
+  copyRuntime(source, app);
   fs.mkdirSync(packages);
+  if (activity === 'transition') {
+    assert.equal(process.argv.length, 6, 'Pass an earlier browser folder and base, blocking, recall or both');
+    const earlier = path.resolve(process.argv[4]);
+    copyRuntime(earlier, previousApp);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    return checkTransition({
+      browser, settings, networkService, previousApp, app, oldKit: path.dirname(earlier), kit, userData, profile,
+      selection: process.argv[5], site: 'http://127.0.0.1:' + server.address().port + '/',
+    });
+  }
   if (activity === 'blocking') {
     offer('blocking');
     return checkBlocking(browser, settings, userData);

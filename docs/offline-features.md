@@ -75,3 +75,18 @@ The [pause exercise](../windows/test-pauses.mjs) removes shared files in a dispo
 On January 1, 2027 the four Windows x64 copies had the same `chrome.dll` hash. The core-only test read zero optional DLL bytes. Choosing blocking added 3,433,984 bytes and choosing Recall added 6,081,536. These measurements are for local test build 17. The [browser test](../windows/test-delivery.mjs) uses a private debugging pipe to select files in a disposable copy, then presses the controls. It checks cancellation, wrong files, stale actions, inaccessible storage, retry, restart and concurrent installation by two profiles. The [packaging tests](../windows/test_feature_delivery.py) simulate a full disk and interruption.
 
 This covers the offline part of [C3–C5 and C7–C8](windows-mvp-work.md). It leaves hosted updates, publisher identity, substitution of an old shared file during maintenance, Setup compatibility, rollback and independent clean-machine checks open. The [proposed update policy](update-policy.md) still needs owner review. Each repository is a fresh test with its own root. Never use this stateless staging tool to update an existing copy.
+
+## Use a profile across two builds
+
+The [transition test](../windows/test-transition.mjs) runs two verified, compatible developer builds against one new disposable profile. Pass the newer browser first. Both builds need different core hashes and changed hashes for each feature under test. These examples assume you staged both builds with both package files.
+
+```powershell
+foreach ($choice in 'base', 'blocking', 'recall', 'both') {
+  node windows/test-browser.mjs target/newer/browser transition target/earlier/browser $choice
+  if ($LASTEXITCODE -ne 0) { throw "Transition failed for $choice" }
+}
+```
+
+The test copies only the selected packages. It activates the selection on the earlier host, starts the newer one without installed files, restores files and returns to the earlier host. A pause must keep the feature off in both. It then resumes on the newer host, restarts and removes each registration. At every stage it checks the network sandbox, a denied location permission, regular filtering, private isolation and the DLLs loaded in the browser. It also checks that Recall stays out of recording and creates no index or key.
+
+On January 1, 2027 all four selections passed with test builds 17 and 18 of the same pinned engine. Build 17 predates pause support. The test uses a separate disposable copy of each runtime and switches between the copies while both are closed. It exercises profile compatibility only. It cannot authorize a downgrade, establish compatibility across engine versions or verify the Setup transaction.

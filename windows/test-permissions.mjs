@@ -26,6 +26,8 @@ const input = key => 'document.querySelector("#permissions #' + key + '")';
 const all = value => Object.fromEntries(keys.map(key => [key, value]));
 const opposite = value => value === 'ask' ? 'block' : 'ask';
 
+export {openSettings as openPermissionSettings, choose as choosePermission};
+
 async function openSettings(open) {
   const page = await open(address, undefined, true);
   await page.wait(settled);

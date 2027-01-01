@@ -246,3 +246,176 @@ async function setStartup(open, send, mode, urls) {
   // Its own window must not become part of the saved session.
   await closeTab(send, page);
 }
+
+// Only the recovery activity allows an interrupted exit. Use two real regular
+// profiles in the same temporary user data directory and an off-the-record
+// window. Let Chromium write its protected settings and session commands.
+export async function checkRecovery(browser, data) {
+  assert.ok(!fs.existsSync(data), 'Recovery checks need a fresh user data directory');
+  const requests = [];
+  const server = http.createServer((req, res) => {
+    requests.push(req.url);
+    res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+    res.end('<!doctype html><link rel="icon" href="data:,"><title>Recovery</title>' +
+        '<a href="/second" target="_blank">Second tab</a>' +
+        '<form><label>Notes<textarea name="notes"></textarea></label></form>');
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = id => 'http://127.0.0.1:' + server.address().port + '/' + id;
+  const privateId = 'private-only-' + crypto.randomUUID();
+  const draft = 'unsaved regular text';
+  const prefs = profile => JSON.parse(fs.readFileSync(path.join(data, profile, 'Preferences'), 'utf8'));
+  const appearance = profile => JSON.parse(fs.readFileSync(path.join(data, profile, 'Wayfinch', 'appearance.json'))).appearance;
+  const sessions = () => {
+    const directory = path.join(data, 'Default', 'Sessions');
+    return fs.readdirSync(directory).filter(name => /^(Session|Tabs)_\d+$/.test(name))
+        .map(name => fs.readFileSync(path.join(directory, name)));
+  };
+  const contains = (buffers, value) => buffers.some(bytes =>
+    bytes.includes(Buffer.from(value)) || bytes.includes(Buffer.from(value, 'utf16le')));
+  const profiles = [
+    {folder: 'Default', palette: 'Fern', site: url('first'), title: 'Garden'},
+    {folder: 'Profile 1', palette: 'Iris', site: url('other'), title: 'Orchard'},
+  ];
+  const flags = profile => ['--profile-directory=' + profile.folder];
+
+  async function bookmark(open, send, profile, create = false) {
+    const manager = await open('chrome://bookmarks/', undefined, true);
+    await manager.wait('!!chrome.bookmarks');
+    if (create) {
+      await manager.js('chrome.bookmarks.create(' + JSON.stringify({title: profile.title, url: profile.site}) + ')');
+    }
+    for (const item of profiles) {
+      const hits = await manager.js('chrome.bookmarks.search(' + JSON.stringify({url: item.site}) + ')');
+      assert.deepEqual(hits.map(hit => hit.title), item === profile ? [profile.title] : []);
+    }
+    await closeTab(send, manager);
+  }
+
+  async function type(page, text) {
+    await page.press('textarea');
+    await page.call('Input.insertText', {text});
+    assert.equal(await page.js('document.querySelector("textarea").value'), text);
+  }
+
+  try {
+    for (const profile of profiles) {
+      await browser(async (open, send) => {
+        await open();
+        const settings = await open('chrome://wayfinch-settings/', undefined, true);
+        await settings.wait('document.documentElement.hasAttribute("data-ready") && !pending.length');
+        await settings.press('label:has(#palette-' + profile.palette.toLowerCase() + ')');
+        await settings.wait('!pending.length && saved.appearance.palette === ' + JSON.stringify(profile.palette));
+        await closeTab(send, settings);
+        await bookmark(open, send, profile, true);
+        await setStartup(open, send, modes.custom, [profile.site]);
+      }, false, data, flags(profile));
+      assert.equal(appearance(profile.folder).palette, profile.palette);
+      assert.equal(prefs(profile.folder).profile.exit_type, 'Normal');
+    }
+
+    const [first, other] = profiles;
+    const regular = [url('draft'), url('second')];
+    let historyLength;
+    await browser(async (open, send) => {
+      const [initial] = await expectTabs(send, [first.site]);
+      const page = await attach(open, send, initial);
+      await visit(send, page, regular[0]);
+      await type(page, draft);
+      historyLength = await page.js('history.length');
+      assert.ok(historyLength > 1);
+      await page.press('a');
+      await expectTabs(send, regular);
+      const privatePage = await openPrivate(open, send, page);
+      await visit(send, privatePage, url(privateId));
+      await type(privatePage, privateId);
+      await expectTabs(send, [...regular, url(privateId)]);
+      // CommandStorageManager coalesces writes for 2.5 seconds. Windows
+      // keeps the live journal locked, so inspect it after the interruption.
+      // Preferences flush on an independent schedule. Require the disk
+      // marker for this session as well as time for the navigation journal.
+      await Promise.all([
+        delay(3000),
+        retry(() => assert.equal(prefs(first.folder).profile.exit_type, 'Crashed')),
+      ]);
+    }, false, data, flags(first), null, true);
+
+    assert.equal(prefs(first.folder).profile.exit_type, 'Crashed');
+    const journal = sessions();
+    assert.ok(regular.every(site => contains(journal, site)), 'Both regular URLs must be in the session journal');
+    assert.ok(!contains(journal, privateId));
+    requests.length = 0;
+    await browser(async (open, send) => {
+      // A crash must not silently reopen the site that caused it. Use the
+      // user's reopen-window shortcut from the recovery new tab.
+      const [empty] = await expectTabs(send, [newTab]);
+      const page = await attach(open, send, empty);
+      await page.wait(wayfinchHome);
+      assert.deepEqual(requests, []);
+      for (const type of ['rawKeyDown', 'keyUp']) {
+        await page.call('Input.dispatchKeyEvent', {
+          type, key: 'T', code: 'KeyT', modifiers: 10, windowsVirtualKeyCode: 84, nativeVirtualKeyCode: 84,
+        });
+      }
+      const restored = await steadyTabs(send, urls => regular.every(url => urls.includes(url)) &&
+          urls.every(url => url === newTab || regular.includes(url)), 'the last regular window');
+      const tabs = restored.filter(tab => tab.url !== newTab);
+      assert.equal(tabs.length, regular.length);
+      const {defaultBrowserContextId} = await send('Target.getBrowserContexts');
+      assert.ok(tabs.every(tab => tab.browserContextId === defaultBrowserContextId));
+      assert.equal(tabs[0].windowId, tabs[1].windowId);
+      for (const tab of tabs) {
+        const page = await attach(open, send, tab);
+        if (tab.url === regular[0]) {
+          assert.equal(await page.js('history.length'), historyLength);
+          await page.wait('document.readyState === "complete" && !!document.querySelector("textarea")');
+          assert.equal(await page.js('document.querySelector("textarea").value'), draft);
+        }
+      }
+      await bookmark(open, send, first);
+    }, false, data, flags(first));
+
+    // A one-time recovery must not change either profile's saved startup URL.
+    for (const profile of [other, first]) {
+      await browser(async (open, send, loaded) => {
+        await expectTabs(send, [profile.site]);
+        await bookmark(open, send, profile);
+        const settings = await open('chrome://wayfinch-settings/', undefined, true);
+        await settings.wait('document.documentElement.hasAttribute("data-ready")');
+        assert.equal(await settings.js('saved.appearance.palette'), profile.palette);
+        assert.ok(!loaded('blocking') && !loaded('recall'));
+        if (profile === first) {
+          // Force a failed atomic replacement in this disposable profile
+          // without exhausting the host's disk or changing its permissions.
+          const file = path.join(data, first.folder, 'Wayfinch', 'appearance.json');
+          const original = fs.readFileSync(file);
+          fs.chmodSync(file, 0o444);
+          try {
+            await settings.press('label:has(#palette-canyon)');
+            await settings.wait('!pending.length && find("#message").textContent.includes("Could not save")');
+            assert.equal(await settings.js('saved.appearance.palette'), first.palette);
+            assert.deepEqual(fs.readFileSync(file), original);
+          } finally {
+            fs.chmodSync(file, 0o666);
+          }
+          await settings.press('label:has(#palette-canyon)');
+          await settings.wait('!pending.length && saved.appearance.palette === "Canyon"');
+          assert.equal(appearance(first.folder).palette, 'Canyon');
+          await settings.press('label:has(#palette-fern)');
+          await settings.wait('!pending.length && saved.appearance.palette === "Fern"');
+          assert.deepEqual(fs.readFileSync(file), original);
+          assert.equal(appearance(other.folder).palette, other.palette);
+        }
+      }, false, data, flags(profile));
+      assert.equal(prefs(profile.folder).profile.exit_type, 'Normal');
+      assert.equal(appearance(profile.folder).palette, profile.palette);
+    }
+    assert.ok(!requests.some(request => request.includes(privateId)), 'A private URL was fetched during recovery');
+    assert.ok(!contains(sessions(), privateId));
+    console.log('Crash recovery, unsaved form, private exclusion, bookmarks, palettes, failed save, retry and startup choices passed');
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+}

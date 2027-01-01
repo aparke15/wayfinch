@@ -25,7 +25,7 @@ A [source hook](../windows/prepare.py) asks the engine to run its network servic
 
 To check a running browser, open `brave://sandbox/` and find the **Network Service** row. **Sandbox** should say `Network` and **Lowbox/AppContainer** should have an entry. `Not Sandboxed` means one of these conditions applies or the build lacks the hook. The feature list under the table shows only the requested setting, so it can say enabled while the service is unsandboxed. To rule out an earlier failure, compare with a fresh user data directory.
 
-The [sandbox check](windows.md#verification) also requires an AppContainer on first start, restart and private start. It does not cover policy, a failed launch or profiles created by an older kit. Run it on each new kit. A passing result applies to that kit and computer.
+The [sandbox check](windows.md#verification) requires an AppContainer on first start, restart and private start. The separate `permissions` check interrupts a connected service in a disposable copy. Its [Windows helper](../windows/test-network-restart.ps1) checks the test directory, executable, parent, network utility role and private debugging pipe first. A loopback request must then succeed in a new sandboxed process, a denied permission must stay denied, and the sandbox must survive the next browser start. This does not test a failure before connection or the Windows network sandbox policy. A passing result applies to that kit and computer.
 
 ### Startup traffic
 

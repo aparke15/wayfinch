@@ -244,6 +244,18 @@ node windows/test-browser.mjs target/wayfinch-kit/browser sandbox
 
 Kits built before this default was added fail with type `Unsandboxed`. Prepare the source again, rebuild and restage. On a current kit, check the [requirements](security.md#network-sandbox) before treating a failure as a regression. The full suite repeats the check on a freshly staged copy. A separate launch checks that the lean preset skips the local model benchmark.
 
+Three additional checks run independently of live Recall tests. They use loopback pages and disposable copies with their own profiles.
+
+```powershell
+node windows/test-browser.mjs target/wayfinch-kit/browser startup
+node windows/test-browser.mjs target/wayfinch-kit/browser recovery
+node windows/test-browser.mjs target/wayfinch-kit/browser permissions
+```
+
+- `startup` tests first run, custom startup URLs, command-line navigation, clean session restore and private-window exclusion.
+- `recovery` interrupts its own headless browser after the regular session has had time to save. It checks the journal, reopens the lost window with **Ctrl+Shift+T** and verifies its tabs, history and a plain-text form draft. A unique private test value must be absent from session files and later requests. Two profiles retain their own bookmarks, palette and startup page. Making one appearance file read-only exercises a failed save and retry. This is a write failure test. Exhausting a test volume and checking the desktop recovery dialog still require a separate lab run.
+- `permissions` interrupts the disposable browser’s connected network service, verifies the replacement and the next launch are sandboxed, then exercises permission defaults, managed settings, site exceptions, microphone denial and synthetic WebRTC audio. It never opens a physical microphone.
+
 Append `network` for an extended [startup check](#startup-connections). It uses separate profiles for regular and private windows and checks each on first launch and restart. Each sample lasts at least 75 seconds. The first regular launch waits up to 320 seconds in total for the Safe Browsing list request. The full browser suite uses shorter samples. Temporary logs are removed when the test finishes.
 
 The [daily-use pack](daily-use-tests.md) covers bookmarks, files, media, calls, permissions and sign-in with a local fixture site.

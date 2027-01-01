@@ -26,7 +26,7 @@ import {checkSearch} from './test-search.mjs';
 import {checkRegionalSearch} from './test-regional-search.mjs';
 import {checkTabs} from './test-tabs.mjs';
 import {checkTheme, checkSystemColors} from './test-theme.mjs';
-import {checkStartup} from './test-startup.mjs';
+import {checkRecovery, checkStartup} from './test-startup.mjs';
 import {checkWelcome} from './test-welcome.mjs';
 import {checkDefaults} from './test-defaults.mjs';
 import {checkDistributionIdentity} from './test-distribution-identity.mjs';
@@ -36,7 +36,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 assert.ok(process.argv[2], 'Pass the path to the staged browser directory');
 const source = path.resolve(process.argv[2]);
 const activity = process.argv[3];
-const activities = ['active', 'idle', 'catalog', 'delivery', 'pauses', 'network', 'sandbox', 'identity', 'blocking', 'rules', 'integrity'];
+const activities = ['active', 'idle', 'catalog', 'delivery', 'pauses', 'network', 'sandbox', 'permissions', 'identity',
+  'startup', 'recovery', 'blocking', 'rules', 'integrity'];
 assert.ok(!activity || activities.includes(activity), 'Expected one of ' + activities.join(', '));
 const kit = path.dirname(source);
 const target = path.join(root, 'target');
@@ -93,7 +94,12 @@ function browserModules(pid, {renderers = [], expectNoCore = false} = {}) {
 }
 
 let launches = 0;
-async function browser(test, launch = false, data = userData, flags = [], probe = null) {
+async function browser(test, launch = false, data = userData, flags = [], probe = null, interrupt = false) {
+  if (interrupt) {
+    assert.equal(activity, 'recovery');
+    assert.equal(app, path.join(temp, 'browser'));
+    assert.equal(data, path.join(temp, 'recovery-profile'));
+  }
   const start = launch === 'settings' ? 'wayfinch-settings' : launch === 'features' ? 'wayfinch' : 'newtab';
   const index = ++launches;
   const started = performance.now();
@@ -237,7 +243,11 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
     // the browser had a chance to write preferences and the saved session.
     let close = 'not sent';
     const closing = performance.now();
-    if (proc.exitCode === null && !proc.signalCode) {
+    if (passed && interrupt) {
+      // Terminate only this launch's own disposable child. A normal close
+      // would save the current session and erase the condition under test.
+      assert.ok(proc.kill(), 'Could not interrupt the test browser');
+    } else if (proc.exitCode === null && !proc.signalCode) {
       close = 'pending';
       send('Browser.close').then(() => { close = 'acknowledged'; }, () => { close = 'rejected'; });
     }
@@ -255,7 +265,9 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
     }
     const [code, signal] = await exited;
     for (const {timer} of pending.values()) clearTimeout(timer);
-    if (passed) {
+    if (passed && interrupt) {
+      assert.ok(!forced && (signal || code !== 0), 'The simulated crash must end the test process');
+    } else if (passed) {
       assert.ok(!forced, 'Timed out waiting for a clean browser shutdown');
       assert.equal(signal, null, 'Browser was terminated');
       assert.equal(code, 0, 'Browser did not exit cleanly');
@@ -286,6 +298,51 @@ async function checkRequest(open, blocked, context) {
   return page;
 }
 
+async function networkService(diagnostics, name) {
+  const service = await diagnostics.js(`(async () => {
+    const {sendWithPromise} = await import('chrome://resources/js/cr.js');
+    const {browser, policies} = await sendWithPromise('requestSandboxDiagnostics');
+    const service = browser.find(p => p.metricsName === 'network.mojom.NetworkService');
+    return service && {pid: Number(service.processId), type: service.sandboxType, appContainer:
+        policies.some(p => p.processId === service.processId && !!p.appContainerSid)};
+  })()`);
+  assert.ok(service, name + ': no network service in the sandbox diagnostics');
+  assert.ok(service.type === 'Network' && service.appContainer, name +
+      ': the network service must run in an AppContainer by default, got ' + JSON.stringify(service));
+  assert.ok(Number.isSafeInteger(service.pid) && service.pid > 0);
+  return service.pid;
+}
+
+async function checkNetworkRestart() {
+  assert.equal(activity, 'permissions');
+  assert.equal(app, path.join(temp, 'browser'));
+  const data = path.join(temp, 'network-restart');
+  await browser(async (open, send, loaded, pid) => {
+    const page = await checkRequest(open, false);
+    const origin = await page.js('location.origin');
+    await send('Browser.setPermission', {permission: {name: 'geolocation'}, setting: 'denied', origin});
+    const permission = 'navigator.permissions.query({name:"geolocation"}).then(p => p.state)';
+    assert.equal(await page.js(permission), 'denied');
+    const diagnostics = await open('chrome://sandbox/');
+    const service = await networkService(diagnostics, 'Before interruption');
+    execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-File', path.join(root, 'windows/test-network-restart.ps1'),
+      '-BrowserProcess', String(pid), '-ServiceProcess', String(service), '-TestFolder', path.basename(temp),
+    ], {windowsHide: true, timeout: 20000});
+    requests = [];
+    await page.wait('fetch("/after-restart", {cache:"no-store"}).then(r => r.ok).catch(() => false)');
+    assert.ok(requests.includes('/after-restart'));
+    assert.notEqual(await networkService(diagnostics, 'After interruption'), service);
+    assert.equal(await page.js(permission), 'denied');
+    assert.ok(!loaded('blocking') && !loaded('recall'));
+  }, false, data);
+  await browser(async open => {
+    await checkRequest(open, false);
+    await networkService(await open('chrome://sandbox/'), 'Next clean launch after interruption');
+  }, false, data);
+  console.log('Network service recovered with permission still denied and retained AppContainer on restart');
+}
+
 // Require the product's own default. No launch here may name the sandbox feature.
 async function checkSandbox() {
   const data = path.join(temp, 'sandbox-profile');
@@ -302,16 +359,7 @@ async function checkSandbox() {
       const {data: pdf} = await page.call('Page.printToPDF');
       assert.equal(Buffer.from(pdf, 'base64').subarray(0, 5).toString(), '%PDF-');
       const diagnostics = await open('chrome://sandbox/');
-      const service = await diagnostics.js(`(async () => {
-        const {sendWithPromise} = await import('chrome://resources/js/cr.js');
-        const {browser, policies} = await sendWithPromise('requestSandboxDiagnostics');
-        const service = browser.find(p => p.metricsName === 'network.mojom.NetworkService');
-        return service && {type: service.sandboxType, appContainer:
-            policies.some(p => p.processId === service.processId && !!p.appContainerSid)};
-      })()`);
-      assert.ok(service, name + ': no network service in the sandbox diagnostics');
-      assert.ok(service.type === 'Network' && service.appContainer, name +
-          ': the network service must run in an AppContainer by default, got ' + JSON.stringify(service));
+      await networkService(diagnostics, name);
       assert.ok(!loaded('blocking') && !loaded('recall'));
     }, false, profile, flags);
   }
@@ -685,6 +733,15 @@ async function run() {
   }
   if (activity === 'integrity') return checkCoreIntegrity();
   if (activity === 'identity') return checkDistributionIdentity(browser, app, path.join(temp, 'identity-profile'));
+  if (activity === 'startup') return checkStartup(browser, path.join(temp, 'startup-profile'));
+  if (activity === 'recovery') return checkRecovery(browser, path.join(temp, 'recovery-profile'));
+  if (activity === 'permissions') {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    await checkNetworkRestart();
+    await checkPermissions(browser, path.join(temp, 'permissions-profile'));
+    return checkMedia(browser, path.join(temp, 'media-profile'), 'http://127.0.0.1:' + server.address().port + '/');
+  }
   if (activity === 'network') return checkNetwork(browser, temp, {extended: true});
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

@@ -1,0 +1,3195 @@
+{
+ "schema": 1,
+ "machine": {
+  "processor": "Intel(R) Core(TM) i9-14900K",
+  "logical_processors": 32,
+  "memory_gb": 128,
+  "windows_build": "26300.10251",
+  "display": "3440x1440",
+  "power": "mains"
+ },
+ "settings": {
+  "workload": 1,
+  "timings": {
+   "idle_settle": 20,
+   "idle": 30,
+   "tabs": 20,
+   "tabs_settle": 15,
+   "tabs_idle": 15,
+   "starts_only": false
+  },
+  "configs": [
+   "core",
+   "blocking",
+   "recall",
+   "both"
+  ],
+  "build_kind": "component-dcheck"
+ },
+ "build": {
+  "package_sha256": "663c6cc422b7cddee0414d9ca4f45a9a1425e7dd3a812e6fd1a8532ee3610d4c",
+  "chrome_dll_sha256": "23ba8ab867dcb182a3fecb3a1f47bb14809f00a1dd678e6720e2469ba533640c"
+ },
+ "samples": [
+  {
+   "config": "core",
+   "session": 1,
+   "round": 0,
+   "order": 0,
+   "metrics": {
+    "download_mb": 552.0850811004639,
+    "installed_mb": 1435.4769382476807
+   },
+   "phases": {
+    "download_mb": null,
+    "installed_mb": null
+   },
+   "load": {},
+   "notes": {}
+  },
+  {
+   "config": "blocking",
+   "session": 1,
+   "round": 0,
+   "order": 0,
+   "metrics": {
+    "download_mb": 553.3740320205688,
+    "installed_mb": 1441.9808444976807
+   },
+   "phases": {
+    "download_mb": null,
+    "installed_mb": null
+   },
+   "load": {},
+   "notes": {}
+  },
+  {
+   "config": "recall",
+   "session": 1,
+   "round": 0,
+   "order": 0,
+   "metrics": {
+    "download_mb": 554.3205432891846,
+    "installed_mb": 1445.6204929351807
+   },
+   "phases": {
+    "download_mb": null,
+    "installed_mb": null
+   },
+   "load": {},
+   "notes": {}
+  },
+  {
+   "config": "both",
+   "session": 1,
+   "round": 0,
+   "order": 0,
+   "metrics": {
+    "download_mb": 555.6094942092896,
+    "installed_mb": 1452.1243991851807
+   },
+   "phases": {
+    "download_mb": null,
+    "installed_mb": null
+   },
+   "load": {},
+   "notes": {}
+  },
+  {
+   "config": "blocking",
+   "session": 1,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "evicted_ready_ms": 3389.823
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 13.06,
+     "disk_mb_s": 166.69,
+     "compilers": 0,
+     "available_gb": 79.3,
+     "input_idle_s": 4101
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 1,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 3759.607,
+    "warm_window_ms": 739,
+    "warm_first_paint_ms": 3219
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 19.1,
+     "disk_mb_s": 1.9,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 4108
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "blocking",
+   "session": 1,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2687.716,
+    "warm_window_ms": 496,
+    "warm_first_paint_ms": 2203,
+    "startup_cpu_ms": 10176.71,
+    "idle_cpu_ms_s": 6.717,
+    "idle_commit_mb": 564.422,
+    "idle_working_mb": 367.715,
+    "idle_browser_commit_mb": 79.945,
+    "tabs_load_ms": 321.165,
+    "tabs_cpu_ms_s": 36.186,
+    "tabs_commit_mb": 2008.086,
+    "tabs_working_mb": 1438.547,
+    "profile_mb": 5.238
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 14.27,
+     "disk_mb_s": 3.81,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 4113
+    },
+    "settle": {
+     "other_cpu_pct": 11.14,
+     "disk_mb_s": 1.28,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 4133
+    },
+    "idle": {
+     "other_cpu_pct": 11.89,
+     "disk_mb_s": 1.09,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 4164
+    },
+    "tabs": {
+     "other_cpu_pct": 18.14,
+     "disk_mb_s": 3.08,
+     "compilers": 0,
+     "available_gb": 78.7,
+     "input_idle_s": 4170
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 9.49,
+     "disk_mb_s": 0.77,
+     "compilers": 0,
+     "available_gb": 78.6,
+     "input_idle_s": 4200
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 1,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "evicted_ready_ms": 3760.558
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 21.23,
+     "disk_mb_s": 152.29,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 4206
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 1,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 3302.514,
+    "warm_window_ms": 615,
+    "warm_first_paint_ms": 2788
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 13.85,
+     "disk_mb_s": 3.28,
+     "compilers": 0,
+     "available_gb": 80.1,
+     "input_idle_s": 4213
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "recall",
+   "session": 1,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2423.959,
+    "warm_window_ms": 528,
+    "warm_first_paint_ms": 2025,
+    "startup_cpu_ms": 10246.94,
+    "idle_cpu_ms_s": 6.453,
+    "idle_commit_mb": 569.25,
+    "idle_working_mb": 374.148,
+    "idle_browser_commit_mb": 77.098,
+    "tabs_load_ms": 435.159,
+    "tabs_cpu_ms_s": 36.234,
+    "tabs_commit_mb": 2013.367,
+    "tabs_working_mb": 1450.23,
+    "profile_mb": 9.328
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 19.3,
+     "disk_mb_s": 4.93,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 4218
+    },
+    "settle": {
+     "other_cpu_pct": 9.04,
+     "disk_mb_s": 0.81,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 4238
+    },
+    "idle": {
+     "other_cpu_pct": 10.3,
+     "disk_mb_s": 0.75,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 4269
+    },
+    "tabs": {
+     "other_cpu_pct": 18.94,
+     "disk_mb_s": 3.03,
+     "compilers": 0,
+     "available_gb": 78.6,
+     "input_idle_s": 4277
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 16.18,
+     "disk_mb_s": 1.39,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 4307
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 1,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "evicted_ready_ms": 3164.494
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 18.63,
+     "disk_mb_s": 179.04,
+     "compilers": 0,
+     "available_gb": 79.5,
+     "input_idle_s": 4313
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 1,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2641.324,
+    "warm_window_ms": 525,
+    "warm_first_paint_ms": 2248
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 16.38,
+     "disk_mb_s": 2.26,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 4319
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "core",
+   "session": 1,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2682.838,
+    "warm_window_ms": 533,
+    "warm_first_paint_ms": 2244,
+    "startup_cpu_ms": 10336.716,
+    "idle_cpu_ms_s": 6.47,
+    "idle_commit_mb": 566.246,
+    "idle_working_mb": 371.02,
+    "idle_browser_commit_mb": 79.309,
+    "tabs_load_ms": 437.459,
+    "tabs_cpu_ms_s": 37.159,
+    "tabs_commit_mb": 2007.496,
+    "tabs_working_mb": 1446.43,
+    "profile_mb": 9.173
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 13.35,
+     "disk_mb_s": 3.7,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 4325
+    },
+    "settle": {
+     "other_cpu_pct": 11.29,
+     "disk_mb_s": 4.88,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 4345
+    },
+    "idle": {
+     "other_cpu_pct": 12.05,
+     "disk_mb_s": 1.21,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 4375
+    },
+    "tabs": {
+     "other_cpu_pct": 17.89,
+     "disk_mb_s": 3.43,
+     "compilers": 0,
+     "available_gb": 77.8,
+     "input_idle_s": 4384
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 12.05,
+     "disk_mb_s": 1.63,
+     "compilers": 0,
+     "available_gb": 77.7,
+     "input_idle_s": 4414
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 1,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "evicted_ready_ms": 3183.744
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 19.61,
+     "disk_mb_s": 179.59,
+     "compilers": 0,
+     "available_gb": 78.9,
+     "input_idle_s": 4420
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 1,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2546.263,
+    "warm_window_ms": 444,
+    "warm_first_paint_ms": 2051
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 20.53,
+     "disk_mb_s": 1.95,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 4426
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "both",
+   "session": 1,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2705.834,
+    "warm_window_ms": 518,
+    "warm_first_paint_ms": 2264,
+    "startup_cpu_ms": 10813.255,
+    "idle_cpu_ms_s": 6.63,
+    "idle_commit_mb": 567.621,
+    "idle_working_mb": 369.934,
+    "idle_browser_commit_mb": 76.469,
+    "tabs_load_ms": 364.74,
+    "tabs_cpu_ms_s": 39.536,
+    "tabs_commit_mb": 2017.504,
+    "tabs_working_mb": 1455.508,
+    "profile_mb": 9.377
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 26.17,
+     "disk_mb_s": 4.83,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 4431
+    },
+    "settle": {
+     "other_cpu_pct": 10.85,
+     "disk_mb_s": 1.56,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 4451
+    },
+    "idle": {
+     "other_cpu_pct": 12.14,
+     "disk_mb_s": 1.06,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 4481
+    },
+    "tabs": {
+     "other_cpu_pct": 17.93,
+     "disk_mb_s": 3.18,
+     "compilers": 0,
+     "available_gb": 78.4,
+     "input_idle_s": 4489
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 10.02,
+     "disk_mb_s": 0.83,
+     "compilers": 0,
+     "available_gb": 78.7,
+     "input_idle_s": 4519
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 2,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "evicted_ready_ms": 3430.025
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 10.11,
+     "disk_mb_s": 165.62,
+     "compilers": 0,
+     "available_gb": 79.3,
+     "input_idle_s": 4618
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 2,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2673.867,
+    "warm_window_ms": 510,
+    "warm_first_paint_ms": 2218
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 17.86,
+     "disk_mb_s": 2.96,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 4624
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "core",
+   "session": 2,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2473.249,
+    "warm_window_ms": 528,
+    "warm_first_paint_ms": 2121,
+    "startup_cpu_ms": 10195.999,
+    "idle_cpu_ms_s": 7.033,
+    "idle_commit_mb": 562.641,
+    "idle_working_mb": 369.191,
+    "idle_browser_commit_mb": 76.656,
+    "tabs_load_ms": 309.703,
+    "tabs_cpu_ms_s": 35.848,
+    "tabs_commit_mb": 2013.781,
+    "tabs_working_mb": 1441.422,
+    "profile_mb": 5.229
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 21.42,
+     "disk_mb_s": 4.23,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 4629
+    },
+    "settle": {
+     "other_cpu_pct": 11.71,
+     "disk_mb_s": 1.46,
+     "compilers": 0,
+     "available_gb": 79.1,
+     "input_idle_s": 4649
+    },
+    "idle": {
+     "other_cpu_pct": 15.15,
+     "disk_mb_s": 2.28,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 4679
+    },
+    "tabs": {
+     "other_cpu_pct": 23.44,
+     "disk_mb_s": 4.48,
+     "compilers": 0,
+     "available_gb": 77.5,
+     "input_idle_s": 4686
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 9.06,
+     "disk_mb_s": 1.01,
+     "compilers": 0,
+     "available_gb": 77.7,
+     "input_idle_s": 4716
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 2,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "evicted_ready_ms": 3339.176
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 15.15,
+     "disk_mb_s": 180.34,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 4721
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 2,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2621.746,
+    "warm_window_ms": 482,
+    "warm_first_paint_ms": 2120
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 11.97,
+     "disk_mb_s": 2.11,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 4727
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "both",
+   "session": 2,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2725.231,
+    "warm_window_ms": 519,
+    "warm_first_paint_ms": 2251,
+    "startup_cpu_ms": 10211.324,
+    "idle_cpu_ms_s": 6.868,
+    "idle_commit_mb": 561.906,
+    "idle_working_mb": 365.879,
+    "idle_browser_commit_mb": 76.859,
+    "tabs_load_ms": 317.663,
+    "tabs_cpu_ms_s": 35.246,
+    "tabs_commit_mb": 2007.406,
+    "tabs_working_mb": 1442.578,
+    "profile_mb": 5.403
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 18.86,
+     "disk_mb_s": 4.99,
+     "compilers": 0,
+     "available_gb": 78.7,
+     "input_idle_s": 4733
+    },
+    "settle": {
+     "other_cpu_pct": 16.89,
+     "disk_mb_s": 1.43,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 4753
+    },
+    "idle": {
+     "other_cpu_pct": 14.68,
+     "disk_mb_s": 5.24,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 4783
+    },
+    "tabs": {
+     "other_cpu_pct": 27.17,
+     "disk_mb_s": 3.1,
+     "compilers": 0,
+     "available_gb": 78.4,
+     "input_idle_s": 4790
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 13.66,
+     "disk_mb_s": 0.9,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 4820
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 2,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "evicted_ready_ms": 3208.661
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 11.13,
+     "disk_mb_s": 186.39,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 4825
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 2,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2565.509,
+    "warm_window_ms": 492,
+    "warm_first_paint_ms": 2127
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 9.63,
+     "disk_mb_s": 2.51,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 4831
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "recall",
+   "session": 2,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2723.723,
+    "warm_window_ms": 511,
+    "warm_first_paint_ms": 2302,
+    "startup_cpu_ms": 10342.532,
+    "idle_cpu_ms_s": 6.251,
+    "idle_commit_mb": 567.133,
+    "idle_working_mb": 372.367,
+    "idle_browser_commit_mb": 77.973,
+    "tabs_load_ms": 325.815,
+    "tabs_cpu_ms_s": 36.845,
+    "tabs_commit_mb": 2019.688,
+    "tabs_working_mb": 1448.824,
+    "profile_mb": 5.326
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 17.73,
+     "disk_mb_s": 5.46,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 4837
+    },
+    "settle": {
+     "other_cpu_pct": 14.33,
+     "disk_mb_s": 2.12,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 4857
+    },
+    "idle": {
+     "other_cpu_pct": 12.13,
+     "disk_mb_s": 6.34,
+     "compilers": 0,
+     "available_gb": 79.5,
+     "input_idle_s": 4887
+    },
+    "tabs": {
+     "other_cpu_pct": 16.6,
+     "disk_mb_s": 3.75,
+     "compilers": 0,
+     "available_gb": 78.2,
+     "input_idle_s": 4894
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 13.25,
+     "disk_mb_s": 1.64,
+     "compilers": 0,
+     "available_gb": 77.9,
+     "input_idle_s": 4924
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 2,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "evicted_ready_ms": 3400.544
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 10.72,
+     "disk_mb_s": 166.8,
+     "compilers": 0,
+     "available_gb": 79.3,
+     "input_idle_s": 4929
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 2,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2583.279,
+    "warm_window_ms": 482,
+    "warm_first_paint_ms": 2173
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 15.34,
+     "disk_mb_s": 2.11,
+     "compilers": 0,
+     "available_gb": 79.3,
+     "input_idle_s": 4936
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "blocking",
+   "session": 2,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2489.622,
+    "warm_window_ms": 517,
+    "warm_first_paint_ms": 2074,
+    "startup_cpu_ms": 10096.147,
+    "idle_cpu_ms_s": 6.576,
+    "idle_commit_mb": 565.434,
+    "idle_working_mb": 371.23,
+    "idle_browser_commit_mb": 80.387,
+    "tabs_load_ms": 283.866,
+    "tabs_cpu_ms_s": 34.933,
+    "tabs_commit_mb": 2031.723,
+    "tabs_working_mb": 1453.027,
+    "profile_mb": 5.251
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 15.31,
+     "disk_mb_s": 5.09,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 4941
+    },
+    "settle": {
+     "other_cpu_pct": 14.65,
+     "disk_mb_s": 1.77,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 4961
+    },
+    "idle": {
+     "other_cpu_pct": 12.71,
+     "disk_mb_s": 1.02,
+     "compilers": 0,
+     "available_gb": 79.1,
+     "input_idle_s": 4991
+    },
+    "tabs": {
+     "other_cpu_pct": 20.99,
+     "disk_mb_s": 3.12,
+     "compilers": 0,
+     "available_gb": 77.8,
+     "input_idle_s": 4997
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 11.13,
+     "disk_mb_s": 0.78,
+     "compilers": 0,
+     "available_gb": 77.6,
+     "input_idle_s": 5027
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 3,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "evicted_ready_ms": 2951.303
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 14.37,
+     "disk_mb_s": 191.79,
+     "compilers": 0,
+     "available_gb": 80.1,
+     "input_idle_s": 5112
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 3,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2869.95,
+    "warm_window_ms": 450,
+    "warm_first_paint_ms": 2317
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 14.33,
+     "disk_mb_s": 2.11,
+     "compilers": 0,
+     "available_gb": 80.1,
+     "input_idle_s": 5119
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "blocking",
+   "session": 3,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2917.946,
+    "warm_window_ms": 556,
+    "warm_first_paint_ms": 2422,
+    "startup_cpu_ms": 10120.207,
+    "idle_cpu_ms_s": 6.365,
+    "idle_commit_mb": 566.922,
+    "idle_working_mb": 372.234,
+    "idle_browser_commit_mb": 77.867,
+    "tabs_load_ms": 360.173,
+    "tabs_cpu_ms_s": 34.966,
+    "tabs_commit_mb": 2016.434,
+    "tabs_working_mb": 1447.039,
+    "profile_mb": 9.201
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 18.43,
+     "disk_mb_s": 3.85,
+     "compilers": 0,
+     "available_gb": 80.1,
+     "input_idle_s": 5124
+    },
+    "settle": {
+     "other_cpu_pct": 11.46,
+     "disk_mb_s": 1.03,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 5144
+    },
+    "idle": {
+     "other_cpu_pct": 11.9,
+     "disk_mb_s": 0.8,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 5174
+    },
+    "tabs": {
+     "other_cpu_pct": 17.69,
+     "disk_mb_s": 2.51,
+     "compilers": 0,
+     "available_gb": 78.6,
+     "input_idle_s": 5182
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 14.11,
+     "disk_mb_s": 0.83,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 5212
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 3,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "evicted_ready_ms": 3396.425
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 10.32,
+     "disk_mb_s": 167.7,
+     "compilers": 0,
+     "available_gb": 79.6,
+     "input_idle_s": 5218
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 3,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2614.623,
+    "warm_window_ms": 467,
+    "warm_first_paint_ms": 2108
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 13.83,
+     "disk_mb_s": 2.09,
+     "compilers": 0,
+     "available_gb": 79.6,
+     "input_idle_s": 5224
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "recall",
+   "session": 3,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2668.017,
+    "warm_window_ms": 515,
+    "warm_first_paint_ms": 2152,
+    "startup_cpu_ms": 10183.375,
+    "idle_cpu_ms_s": 6.482,
+    "idle_commit_mb": 563.066,
+    "idle_working_mb": 368.473,
+    "idle_browser_commit_mb": 77.098,
+    "tabs_load_ms": 422.884,
+    "tabs_cpu_ms_s": 35.947,
+    "tabs_commit_mb": 1999.73,
+    "tabs_working_mb": 1445.211,
+    "profile_mb": 9.299
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 15.25,
+     "disk_mb_s": 3.94,
+     "compilers": 0,
+     "available_gb": 79.5,
+     "input_idle_s": 5229
+    },
+    "settle": {
+     "other_cpu_pct": 10.92,
+     "disk_mb_s": 1.11,
+     "compilers": 0,
+     "available_gb": 79.5,
+     "input_idle_s": 5249
+    },
+    "idle": {
+     "other_cpu_pct": 11.51,
+     "disk_mb_s": 1.2,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 5279
+    },
+    "tabs": {
+     "other_cpu_pct": 18.0,
+     "disk_mb_s": 2.6,
+     "compilers": 0,
+     "available_gb": 78.0,
+     "input_idle_s": 5288
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 11.46,
+     "disk_mb_s": 0.72,
+     "compilers": 0,
+     "available_gb": 77.9,
+     "input_idle_s": 5318
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 3,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "evicted_ready_ms": 3391.621
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 13.43,
+     "disk_mb_s": 165.55,
+     "compilers": 0,
+     "available_gb": 79.1,
+     "input_idle_s": 5324
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 3,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2569.024,
+    "warm_window_ms": 479,
+    "warm_first_paint_ms": 2112
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 12.91,
+     "disk_mb_s": 1.81,
+     "compilers": 0,
+     "available_gb": 79.1,
+     "input_idle_s": 5330
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "core",
+   "session": 3,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2644.91,
+    "warm_window_ms": 544,
+    "warm_first_paint_ms": 2202,
+    "startup_cpu_ms": 10493.447,
+    "idle_cpu_ms_s": 6.414,
+    "idle_commit_mb": 565.016,
+    "idle_working_mb": 369.25,
+    "idle_browser_commit_mb": 79.883,
+    "tabs_load_ms": 316.511,
+    "tabs_cpu_ms_s": 34.565,
+    "tabs_commit_mb": 2001.855,
+    "tabs_working_mb": 1438.316,
+    "profile_mb": 5.093
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 19.67,
+     "disk_mb_s": 4.14,
+     "compilers": 0,
+     "available_gb": 78.7,
+     "input_idle_s": 5335
+    },
+    "settle": {
+     "other_cpu_pct": 12.04,
+     "disk_mb_s": 1.24,
+     "compilers": 0,
+     "available_gb": 80.1,
+     "input_idle_s": 5355
+    },
+    "idle": {
+     "other_cpu_pct": 12.07,
+     "disk_mb_s": 0.87,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 5385
+    },
+    "tabs": {
+     "other_cpu_pct": 15.91,
+     "disk_mb_s": 2.98,
+     "compilers": 0,
+     "available_gb": 78.7,
+     "input_idle_s": 5392
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 14.73,
+     "disk_mb_s": 1.09,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 5422
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 3,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "evicted_ready_ms": 3430.581
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 10.3,
+     "disk_mb_s": 167.44,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 5428
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 3,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2666.982,
+    "warm_window_ms": 484,
+    "warm_first_paint_ms": 2254
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 14.45,
+     "disk_mb_s": 2.08,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 5434
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "both",
+   "session": 3,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2756.588,
+    "warm_window_ms": 533,
+    "warm_first_paint_ms": 2257,
+    "startup_cpu_ms": 10261.506,
+    "idle_cpu_ms_s": 6.4,
+    "idle_commit_mb": 566.52,
+    "idle_working_mb": 369.625,
+    "idle_browser_commit_mb": 75.699,
+    "tabs_load_ms": 454.303,
+    "tabs_cpu_ms_s": 35.784,
+    "tabs_commit_mb": 1999.051,
+    "tabs_working_mb": 1444.43,
+    "profile_mb": 9.484
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 16.77,
+     "disk_mb_s": 4.31,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 5439
+    },
+    "settle": {
+     "other_cpu_pct": 11.48,
+     "disk_mb_s": 2.14,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 5459
+    },
+    "idle": {
+     "other_cpu_pct": 13.07,
+     "disk_mb_s": 1.45,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 5489
+    },
+    "tabs": {
+     "other_cpu_pct": 19.12,
+     "disk_mb_s": 2.32,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 5499
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 17.4,
+     "disk_mb_s": 0.81,
+     "compilers": 0,
+     "available_gb": 78.3,
+     "input_idle_s": 5529
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 4,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "evicted_ready_ms": 3552.622
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 11.5,
+     "disk_mb_s": 159.78,
+     "compilers": 0,
+     "available_gb": 79.1,
+     "input_idle_s": 5598
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 4,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2524.085,
+    "warm_window_ms": 481,
+    "warm_first_paint_ms": 2136
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 13.5,
+     "disk_mb_s": 2.51,
+     "compilers": 0,
+     "available_gb": 79.0,
+     "input_idle_s": 5604
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "blocking",
+   "session": 4,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 3269.045,
+    "warm_window_ms": 624,
+    "warm_first_paint_ms": 2733,
+    "startup_cpu_ms": 10528.591,
+    "idle_cpu_ms_s": 6.244,
+    "idle_commit_mb": 571.5,
+    "idle_working_mb": 373.336,
+    "idle_browser_commit_mb": 78.742,
+    "tabs_load_ms": 461.064,
+    "tabs_cpu_ms_s": 36.668,
+    "tabs_commit_mb": 1997.652,
+    "tabs_working_mb": 1440.973,
+    "profile_mb": 9.249
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 17.43,
+     "disk_mb_s": 3.56,
+     "compilers": 0,
+     "available_gb": 79.0,
+     "input_idle_s": 5610
+    },
+    "settle": {
+     "other_cpu_pct": 14.13,
+     "disk_mb_s": 1.02,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 5630
+    },
+    "idle": {
+     "other_cpu_pct": 13.43,
+     "disk_mb_s": 1.05,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 5660
+    },
+    "tabs": {
+     "other_cpu_pct": 20.76,
+     "disk_mb_s": 2.72,
+     "compilers": 0,
+     "available_gb": 78.6,
+     "input_idle_s": 5669
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 15.24,
+     "disk_mb_s": 1.05,
+     "compilers": 0,
+     "available_gb": 78.4,
+     "input_idle_s": 5699
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 4,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "evicted_ready_ms": 3453.363
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 12.75,
+     "disk_mb_s": 165.25,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 5705
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 4,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2410.15,
+    "warm_window_ms": 448,
+    "warm_first_paint_ms": 2002
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 24.18,
+     "disk_mb_s": 2.53,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 5711
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "both",
+   "session": 4,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2744.529,
+    "warm_window_ms": 507,
+    "warm_first_paint_ms": 2266,
+    "startup_cpu_ms": 10229.816,
+    "idle_cpu_ms_s": 6.545,
+    "idle_commit_mb": 558.277,
+    "idle_working_mb": 365.961,
+    "idle_browser_commit_mb": 75.988,
+    "tabs_load_ms": 328.944,
+    "tabs_cpu_ms_s": 36.017,
+    "tabs_commit_mb": 2009.316,
+    "tabs_working_mb": 1443.125,
+    "profile_mb": 5.444
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 13.48,
+     "disk_mb_s": 3.63,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 5717
+    },
+    "settle": {
+     "other_cpu_pct": 13.11,
+     "disk_mb_s": 1.02,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 5737
+    },
+    "idle": {
+     "other_cpu_pct": 12.24,
+     "disk_mb_s": 1.21,
+     "compilers": 0,
+     "available_gb": 79.5,
+     "input_idle_s": 5767
+    },
+    "tabs": {
+     "other_cpu_pct": 16.35,
+     "disk_mb_s": 2.84,
+     "compilers": 0,
+     "available_gb": 78.3,
+     "input_idle_s": 5774
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 10.95,
+     "disk_mb_s": 0.87,
+     "compilers": 0,
+     "available_gb": 78.1,
+     "input_idle_s": 5804
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 4,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "evicted_ready_ms": 3577.502
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 12.55,
+     "disk_mb_s": 157.91,
+     "compilers": 0,
+     "available_gb": 79.3,
+     "input_idle_s": 5810
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 4,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 3245.147,
+    "warm_window_ms": 597,
+    "warm_first_paint_ms": 2758
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 16.98,
+     "disk_mb_s": 3.38,
+     "compilers": 0,
+     "available_gb": 79.3,
+     "input_idle_s": 5816
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "core",
+   "session": 4,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2678.094,
+    "warm_window_ms": 508,
+    "warm_first_paint_ms": 2235,
+    "startup_cpu_ms": 10221.799,
+    "idle_cpu_ms_s": 7.059,
+    "idle_commit_mb": 560.016,
+    "idle_working_mb": 368.652,
+    "idle_browser_commit_mb": 77.781,
+    "tabs_load_ms": 378.395,
+    "tabs_cpu_ms_s": 37.817,
+    "tabs_commit_mb": 2019.414,
+    "tabs_working_mb": 1454.688,
+    "profile_mb": 9.218
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 17.41,
+     "disk_mb_s": 5.22,
+     "compilers": 0,
+     "available_gb": 79.3,
+     "input_idle_s": 5822
+    },
+    "settle": {
+     "other_cpu_pct": 11.76,
+     "disk_mb_s": 1.0,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 5842
+    },
+    "idle": {
+     "other_cpu_pct": 12.47,
+     "disk_mb_s": 2.37,
+     "compilers": 0,
+     "available_gb": 79.0,
+     "input_idle_s": 5872
+    },
+    "tabs": {
+     "other_cpu_pct": 20.7,
+     "disk_mb_s": 2.83,
+     "compilers": 0,
+     "available_gb": 77.6,
+     "input_idle_s": 5880
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 11.33,
+     "disk_mb_s": 1.06,
+     "compilers": 0,
+     "available_gb": 77.6,
+     "input_idle_s": 5910
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 4,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "evicted_ready_ms": 3629.649
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 15.94,
+     "disk_mb_s": 156.3,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 5916
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 4,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2707.484,
+    "warm_window_ms": 520,
+    "warm_first_paint_ms": 2165
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 14.06,
+     "disk_mb_s": 3.44,
+     "compilers": 0,
+     "available_gb": 78.7,
+     "input_idle_s": 5922
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "recall",
+   "session": 4,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2523.764,
+    "warm_window_ms": 490,
+    "warm_first_paint_ms": 2116,
+    "startup_cpu_ms": 10858.065,
+    "idle_cpu_ms_s": 6.371,
+    "idle_commit_mb": 562.066,
+    "idle_working_mb": 366.207,
+    "idle_browser_commit_mb": 78.273,
+    "tabs_load_ms": 389.848,
+    "tabs_cpu_ms_s": 37.218,
+    "tabs_commit_mb": 2014.531,
+    "tabs_working_mb": 1440.336,
+    "profile_mb": 9.395
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 31.09,
+     "disk_mb_s": 5.92,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 5927
+    },
+    "settle": {
+     "other_cpu_pct": 14.1,
+     "disk_mb_s": 1.42,
+     "compilers": 0,
+     "available_gb": 79.6,
+     "input_idle_s": 5947
+    },
+    "idle": {
+     "other_cpu_pct": 11.46,
+     "disk_mb_s": 1.05,
+     "compilers": 0,
+     "available_gb": 79.5,
+     "input_idle_s": 5978
+    },
+    "tabs": {
+     "other_cpu_pct": 17.38,
+     "disk_mb_s": 2.94,
+     "compilers": 0,
+     "available_gb": 78.3,
+     "input_idle_s": 5985
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 12.63,
+     "disk_mb_s": 0.99,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 6015
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 5,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "evicted_ready_ms": 3037.08
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 13.86,
+     "disk_mb_s": 187.64,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 6084
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 5,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2864.929,
+    "warm_window_ms": 517,
+    "warm_first_paint_ms": 2371
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 13.32,
+     "disk_mb_s": 2.07,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 6090
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "recall",
+   "session": 5,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2902.426,
+    "warm_window_ms": 540,
+    "warm_first_paint_ms": 2430,
+    "startup_cpu_ms": 10310.659,
+    "idle_cpu_ms_s": 6.074,
+    "idle_commit_mb": 564.156,
+    "idle_working_mb": 367.906,
+    "idle_browser_commit_mb": 76.227,
+    "tabs_load_ms": 444.354,
+    "tabs_cpu_ms_s": 36.618,
+    "tabs_commit_mb": 2002.934,
+    "tabs_working_mb": 1441.121,
+    "profile_mb": 9.303
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 12.13,
+     "disk_mb_s": 2.47,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 6096
+    },
+    "settle": {
+     "other_cpu_pct": 12.66,
+     "disk_mb_s": 9.48,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 6116
+    },
+    "idle": {
+     "other_cpu_pct": 12.04,
+     "disk_mb_s": 39.24,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 6146
+    },
+    "tabs": {
+     "other_cpu_pct": 19.38,
+     "disk_mb_s": 2.52,
+     "compilers": 0,
+     "available_gb": 77.8,
+     "input_idle_s": 6155
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 10.13,
+     "disk_mb_s": 0.69,
+     "compilers": 0,
+     "available_gb": 77.8,
+     "input_idle_s": 6185
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 5,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "evicted_ready_ms": 3383.648
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 11.21,
+     "disk_mb_s": 168.93,
+     "compilers": 0,
+     "available_gb": 79.1,
+     "input_idle_s": 6191
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 5,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2582.19,
+    "warm_window_ms": 472,
+    "warm_first_paint_ms": 2116
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 8.04,
+     "disk_mb_s": 1.37,
+     "compilers": 0,
+     "available_gb": 79.0,
+     "input_idle_s": 6197
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "both",
+   "session": 5,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2667.391,
+    "warm_window_ms": 538,
+    "warm_first_paint_ms": 2266,
+    "startup_cpu_ms": 10516.896,
+    "idle_cpu_ms_s": 6.874,
+    "idle_commit_mb": 562.887,
+    "idle_working_mb": 368.145,
+    "idle_browser_commit_mb": 77.492,
+    "tabs_load_ms": 375.482,
+    "tabs_cpu_ms_s": 36.552,
+    "tabs_commit_mb": 1993.512,
+    "tabs_working_mb": 1429.523,
+    "profile_mb": 9.518
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 20.28,
+     "disk_mb_s": 4.78,
+     "compilers": 0,
+     "available_gb": 79.0,
+     "input_idle_s": 6202
+    },
+    "settle": {
+     "other_cpu_pct": 11.69,
+     "disk_mb_s": 1.27,
+     "compilers": 0,
+     "available_gb": 78.8,
+     "input_idle_s": 6222
+    },
+    "idle": {
+     "other_cpu_pct": 11.91,
+     "disk_mb_s": 1.11,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 6252
+    },
+    "tabs": {
+     "other_cpu_pct": 19.11,
+     "disk_mb_s": 2.67,
+     "compilers": 0,
+     "available_gb": 78.6,
+     "input_idle_s": 6260
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 8.27,
+     "disk_mb_s": 0.61,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 6290
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 5,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "evicted_ready_ms": 3309.165
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 11.87,
+     "disk_mb_s": 171.7,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 6296
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 5,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2598.577,
+    "warm_window_ms": 488,
+    "warm_first_paint_ms": 2138
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 12.07,
+     "disk_mb_s": 2.13,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 6302
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "blocking",
+   "session": 5,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2625.903,
+    "warm_window_ms": 489,
+    "warm_first_paint_ms": 2106,
+    "startup_cpu_ms": 9930.678,
+    "idle_cpu_ms_s": 6.304,
+    "idle_commit_mb": 565.633,
+    "idle_working_mb": 369.918,
+    "idle_browser_commit_mb": 76.152,
+    "tabs_load_ms": 352.808,
+    "tabs_cpu_ms_s": 38.491,
+    "tabs_commit_mb": 2002.211,
+    "tabs_working_mb": 1437.992,
+    "profile_mb": 5.271
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 9.44,
+     "disk_mb_s": 4.07,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 6307
+    },
+    "settle": {
+     "other_cpu_pct": 10.84,
+     "disk_mb_s": 1.06,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 6327
+    },
+    "idle": {
+     "other_cpu_pct": 10.87,
+     "disk_mb_s": 0.81,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 6357
+    },
+    "tabs": {
+     "other_cpu_pct": 26.6,
+     "disk_mb_s": 3.08,
+     "compilers": 0,
+     "available_gb": 78.4,
+     "input_idle_s": 6365
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 8.07,
+     "disk_mb_s": 0.65,
+     "compilers": 0,
+     "available_gb": 78.2,
+     "input_idle_s": 6395
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 5,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "evicted_ready_ms": 3336.343
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 14.15,
+     "disk_mb_s": 169.09,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 6401
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 5,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2618.336,
+    "warm_window_ms": 488,
+    "warm_first_paint_ms": 2140
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 13.67,
+     "disk_mb_s": 2.11,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 6407
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "core",
+   "session": 5,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2684.068,
+    "warm_window_ms": 537,
+    "warm_first_paint_ms": 2186,
+    "startup_cpu_ms": 10200.72,
+    "idle_cpu_ms_s": 6.783,
+    "idle_commit_mb": 568.828,
+    "idle_working_mb": 372.895,
+    "idle_browser_commit_mb": 77.348,
+    "tabs_load_ms": 294.168,
+    "tabs_cpu_ms_s": 35.456,
+    "tabs_commit_mb": 2030.605,
+    "tabs_working_mb": 1450.012,
+    "profile_mb": 5.178
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 15.49,
+     "disk_mb_s": 4.29,
+     "compilers": 0,
+     "available_gb": 79.3,
+     "input_idle_s": 6412
+    },
+    "settle": {
+     "other_cpu_pct": 11.01,
+     "disk_mb_s": 0.84,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 6432
+    },
+    "idle": {
+     "other_cpu_pct": 11.88,
+     "disk_mb_s": 0.93,
+     "compilers": 0,
+     "available_gb": 79.0,
+     "input_idle_s": 6462
+    },
+    "tabs": {
+     "other_cpu_pct": 21.43,
+     "disk_mb_s": 3.45,
+     "compilers": 0,
+     "available_gb": 77.8,
+     "input_idle_s": 6468
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 11.1,
+     "disk_mb_s": 0.69,
+     "compilers": 0,
+     "available_gb": 77.8,
+     "input_idle_s": 6498
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 6,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "evicted_ready_ms": 3297.474
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 12.24,
+     "disk_mb_s": 171.9,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 6582
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "core",
+   "session": 6,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 3172.661,
+    "warm_window_ms": 540,
+    "warm_first_paint_ms": 2621
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 20.72,
+     "disk_mb_s": 2.65,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 6589
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "core",
+   "session": 6,
+   "round": 1,
+   "order": 0,
+   "metrics": {
+    "warm_ready_ms": 2939.995,
+    "warm_window_ms": 536,
+    "warm_first_paint_ms": 2382,
+    "startup_cpu_ms": 10235.194,
+    "idle_cpu_ms_s": 6.781,
+    "idle_commit_mb": 563.035,
+    "idle_working_mb": 366.055,
+    "idle_browser_commit_mb": 75.336,
+    "tabs_load_ms": 316.231,
+    "tabs_cpu_ms_s": 34.979,
+    "tabs_commit_mb": 2011.719,
+    "tabs_working_mb": 1439.164,
+    "profile_mb": 5.21
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 13.72,
+     "disk_mb_s": 4.05,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 6595
+    },
+    "settle": {
+     "other_cpu_pct": 10.35,
+     "disk_mb_s": 1.75,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 6615
+    },
+    "idle": {
+     "other_cpu_pct": 11.12,
+     "disk_mb_s": 0.88,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 6645
+    },
+    "tabs": {
+     "other_cpu_pct": 16.31,
+     "disk_mb_s": 2.67,
+     "compilers": 0,
+     "available_gb": 78.6,
+     "input_idle_s": 6651
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 11.11,
+     "disk_mb_s": 0.63,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 6681
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 1,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 6,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "evicted_ready_ms": 3383.648
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 17.8,
+     "disk_mb_s": 168.15,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 6687
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "blocking",
+   "session": 6,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2643.607,
+    "warm_window_ms": 488,
+    "warm_first_paint_ms": 2167
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 10.21,
+     "disk_mb_s": 2.13,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 6693
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "blocking",
+   "session": 6,
+   "round": 1,
+   "order": 1,
+   "metrics": {
+    "warm_ready_ms": 2655.549,
+    "warm_window_ms": 527,
+    "warm_first_paint_ms": 2197,
+    "startup_cpu_ms": 10284.023,
+    "idle_cpu_ms_s": 6.346,
+    "idle_commit_mb": 566.559,
+    "idle_working_mb": 369.988,
+    "idle_browser_commit_mb": 80.07,
+    "tabs_load_ms": 351.834,
+    "tabs_cpu_ms_s": 39.814,
+    "tabs_commit_mb": 2025.359,
+    "tabs_working_mb": 1451.648,
+    "profile_mb": 5.24
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 14.45,
+     "disk_mb_s": 4.41,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 6698
+    },
+    "settle": {
+     "other_cpu_pct": 10.4,
+     "disk_mb_s": 0.95,
+     "compilers": 0,
+     "available_gb": 79.5,
+     "input_idle_s": 6719
+    },
+    "idle": {
+     "other_cpu_pct": 9.32,
+     "disk_mb_s": 0.8,
+     "compilers": 0,
+     "available_gb": 79.4,
+     "input_idle_s": 6749
+    },
+    "tabs": {
+     "other_cpu_pct": 22.02,
+     "disk_mb_s": 2.85,
+     "compilers": 0,
+     "available_gb": 78.0,
+     "input_idle_s": 6756
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 13.58,
+     "disk_mb_s": 0.8,
+     "compilers": 0,
+     "available_gb": 77.9,
+     "input_idle_s": 6786
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 6,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "evicted_ready_ms": 3362.182
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 14.3,
+     "disk_mb_s": 169.11,
+     "compilers": 0,
+     "available_gb": 79.2,
+     "input_idle_s": 6792
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "recall",
+   "session": 6,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2608.944,
+    "warm_window_ms": 486,
+    "warm_first_paint_ms": 2072
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 10.91,
+     "disk_mb_s": 1.74,
+     "compilers": 0,
+     "available_gb": 79.1,
+     "input_idle_s": 6798
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "recall",
+   "session": 6,
+   "round": 1,
+   "order": 2,
+   "metrics": {
+    "warm_ready_ms": 2552.997,
+    "warm_window_ms": 494,
+    "warm_first_paint_ms": 2147,
+    "startup_cpu_ms": 10290.697,
+    "idle_cpu_ms_s": 6.459,
+    "idle_commit_mb": 560.836,
+    "idle_working_mb": 365.41,
+    "idle_browser_commit_mb": 77.398,
+    "tabs_load_ms": 290.12,
+    "tabs_cpu_ms_s": 36.129,
+    "tabs_commit_mb": 2021.238,
+    "tabs_working_mb": 1444.371,
+    "profile_mb": 5.398
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 14.32,
+     "disk_mb_s": 4.12,
+     "compilers": 0,
+     "available_gb": 79.1,
+     "input_idle_s": 6803
+    },
+    "settle": {
+     "other_cpu_pct": 12.0,
+     "disk_mb_s": 1.11,
+     "compilers": 0,
+     "available_gb": 78.9,
+     "input_idle_s": 6823
+    },
+    "idle": {
+     "other_cpu_pct": 11.07,
+     "disk_mb_s": 0.94,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 6853
+    },
+    "tabs": {
+     "other_cpu_pct": 19.36,
+     "disk_mb_s": 3.68,
+     "compilers": 0,
+     "available_gb": 78.6,
+     "input_idle_s": 6859
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 14.44,
+     "disk_mb_s": 1.03,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 6889
+    }
+   },
+   "notes": {
+    "idle_processes": 9,
+    "idle_processes_started": 0,
+    "tabs_processes": 29,
+    "tabs_processes_started": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 6,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "evicted_ready_ms": 3361.865
+   },
+   "phases": {
+    "evicted_ready_ms": "evicted_start"
+   },
+   "load": {
+    "evicted_start": {
+     "other_cpu_pct": 11.34,
+     "disk_mb_s": 169.77,
+     "compilers": 0,
+     "available_gb": 79.8,
+     "input_idle_s": 6895
+    }
+   },
+   "notes": {
+    "files_not_evicted": 0
+   }
+  },
+  {
+   "config": "both",
+   "session": 6,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2793.03,
+    "warm_window_ms": 522,
+    "warm_first_paint_ms": 2329
+   },
+   "phases": {
+    "warm_ready_ms": "warm_start",
+    "warm_window_ms": "warm_start",
+    "warm_first_paint_ms": "warm_start"
+   },
+   "load": {
+    "warm_start": {
+     "other_cpu_pct": 17.22,
+     "disk_mb_s": 2.94,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 6901
+    }
+   },
+   "notes": {}
+  },
+  {
+   "config": "both",
+   "session": 6,
+   "round": 1,
+   "order": 3,
+   "metrics": {
+    "warm_ready_ms": 2612.839,
+    "warm_window_ms": 509,
+    "warm_first_paint_ms": 2119,
+    "startup_cpu_ms": 10160.907,
+    "idle_cpu_ms_s": 6.948,
+    "idle_commit_mb": 568.969,
+    "idle_working_mb": 371.5,
+    "idle_browser_commit_mb": 79.203,
+    "tabs_load_ms": 277.816,
+    "tabs_cpu_ms_s": 38.287,
+    "tabs_commit_mb": 2020.621,
+    "tabs_working_mb": 1447.473,
+    "profile_mb": 5.429
+   },
+   "phases": {
+    "warm_ready_ms": "session_start",
+    "warm_window_ms": "session_start",
+    "warm_first_paint_ms": "session_start",
+    "startup_cpu_ms": "settle",
+    "idle_cpu_ms_s": "idle",
+    "idle_commit_mb": "idle",
+    "idle_working_mb": "idle",
+    "idle_browser_commit_mb": "idle",
+    "tabs_load_ms": "tabs",
+    "tabs_cpu_ms_s": "tabs_idle",
+    "tabs_commit_mb": "tabs_idle",
+    "tabs_working_mb": "tabs_idle",
+    "profile_mb": null
+   },
+   "load": {
+    "session_start": {
+     "other_cpu_pct": 13.24,
+     "disk_mb_s": 2.99,
+     "compilers": 0,
+     "available_gb": 80.0,
+     "input_idle_s": 6907
+    },
+    "settle": {
+     "other_cpu_pct": 10.37,
+     "disk_mb_s": 0.98,
+     "compilers": 0,
+     "available_gb": 79.9,
+     "input_idle_s": 6927
+    },
+    "idle": {
+     "other_cpu_pct": 10.53,
+     "disk_mb_s": 0.84,
+     "compilers": 0,
+     "available_gb": 79.7,
+     "input_idle_s": 6957
+    },
+    "tabs": {
+     "other_cpu_pct": 14.74,
+     "disk_mb_s": 2.83,
+     "compilers": 0,
+     "available_gb": 78.5,
+     "input_idle_s": 6962
+    },
+    "tabs_idle": {
+     "other_cpu_pct": 11.55,
+     "disk_mb_s": 0.8,
+     "compilers": 0,
+     "available_gb": 78.3,
+     "input_idle_s": 6992
+    }
+   },
+   "notes": {
+    "idle_processes": 10,
+    "idle_processes_started": 0,
+    "tabs_processes": 30,
+    "tabs_processes_started": 0
+   }
+  }
+ ]
+}

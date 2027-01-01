@@ -4,6 +4,8 @@ This is the internal x64 build for [A2](windows-mvp-work.md). It links Chromium 
 
 **Use a disposable profile.** This build is unsigned and shares the preview’s Windows identity. Launching the executable directly without a user data directory can open an existing preview profile. The checks below supply their own paths. Do not use this build to update an installation or register a second browser.
 
+The [offline feature test](offline-features.md) uses this build mode to deliver the core and two optional files separately. Choose that recipe before compiling the browser if you want to try **Choose file…** in Features.
+
 ## Build
 
 Use the [pinned engine and Windows toolchain](build-recipe.md#tools) and a current Wayfinch checkout. Use a new kit folder. The first command is only for a new engine root. Skip it when reusing a checkout prepared with the same recipe. Run one build at a time per root because both modes stage their hooks under `src\wayfinch`.

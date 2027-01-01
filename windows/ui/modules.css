@@ -101,6 +101,19 @@ dialog {
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog > * + * { margin-top: 14px; }
 dialog p { font-size: .9rem; }
+#import label { display: block; font-weight: 600; }
+#import-file { display: block; width: 100%; max-width: 100%; margin-top: 6px; font-size: .9rem; }
+#import-file::file-selector-button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  background: var(--soft);
+  padding: 8px 12px;
+  margin-right: 8px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+}
+#import-status { min-height: 1.5em; overflow-wrap: anywhere; }
 #forget-address {
   max-height: 30vh; overflow: auto; padding: 10px 12px; color: var(--ink); background: var(--soft);
   border-radius: 10px; overflow-wrap: anywhere; unicode-bidi: bidi-override;

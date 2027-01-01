@@ -420,7 +420,32 @@ def _module_target(read, targets, item):
     entry, listed = item["entry"], targets["targets"].get(item["target"])
     if listed is None or listed["length"] != entry["size"] or listed["hashes"]["sha256"] != entry["sha256"]:
         raise Refused("module-mismatch", "the release and targets disagree")
-    _fetch(read, targets, item["target"], "module")
+    return _fetch(read, targets, item["target"], "module")
+
+
+def open_portable(read, identity, trusted_root, now, selected=()):
+    """Authorize a fresh offline test copy. Never use this stateless path for updates.
+
+    The caller pins the initial root out of band, enforces its own file and
+    runtime allowlists, and checks the package contents against the manifest.
+    Only selected external module targets are read, even when others are listed.
+    """
+    client = {**identity, "root": trusted_root, "trusted": {}, "withdrawn_modules": []}
+    root = _update_root(read, client, now)
+    targets = _update_targets(read, client, root, now, offline=True)
+    release = _release(read, targets, client)
+    package = _fetch(read, targets, release["package"]["target"], "package")
+    files = check_package(package, release, root)
+    supported, _ = module_contract.supported(release)
+    modules = {}
+    for name in selected:
+        item = supported.get(name)
+        if item is None or "target" not in item or name in modules:
+            raise Refused("module-invalid", name)
+        if item["entry"]["sha256"] in client["withdrawn_modules"]:
+            raise Refused("module-withdrawn", name)
+        modules[name] = _module_target(read, targets, item)
+    return release, package, files, modules
 
 
 def plan_modules(read, targets, release, files, installed, withdrawn):

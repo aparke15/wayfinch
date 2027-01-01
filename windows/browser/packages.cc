@@ -7,11 +7,13 @@
 #include <optional>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/base_paths.h"
 #include "base/containers/span.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/functional/function_ref.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/path_service.h"
@@ -110,19 +112,15 @@ bool Package::CanInstall() const {
          Verify(*this, Location(*this, false), file);
 }
 
-bool Package::Install() const {
-  if (Available()) {
-    return true;
-  }
-  const auto target = Location(*this, true);
-  const auto source = Location(*this, false);
-  base::File original;
+namespace {
+bool Publish(const Package& package,
+             base::FunctionRef<bool(base::File&)> write) {
+  const auto target = Location(package, true);
   // Look at the directory again once it exists, so a link is never followed.
   if (target.empty() || base::PathExists(target) ||
-      !Verify(*this, source, original) ||
       !base::CreateDirectory(target.DirName()) ||
-      Location(*this, true).empty()) {
-    return Available();
+      Location(package, true).empty()) {
+    return package.Available();
   }
   // Setup recognizes exactly this name, <package>.dll.<32 lowercase hex>.tmp,
   // as an abandoned copy. Keep DeploymentSafety.cs in step with any change.
@@ -133,12 +131,12 @@ bool Package::Install() const {
                               base::File::FLAG_WIN_EXCLUSIVE_WRITE |
                               base::File::FLAG_CAN_DELETE_ON_CLOSE);
   if (!staged.IsValid()) {
-    return Available();
+    return package.Available();
   }
   // Until the copy is verified, Windows discards it even if the browser dies.
-  staged.DeleteOnClose(true);
-  const bool ready = Copy(original, staged) && Matches(*this, staged) &&
-                     staged.Flush() && staged.DeleteOnClose(false);
+  const bool ready = staged.DeleteOnClose(true) && write(staged) &&
+                     Matches(package, staged) && staged.Flush() &&
+                     staged.DeleteOnClose(false);
   staged.Close();
   // Two profiles may select the same package. Publish a complete verified
   // copy without replacing any existing file, then check the actual winner.
@@ -146,7 +144,63 @@ bool Package::Install() const {
                                MOVEFILE_WRITE_THROUGH)) {
     base::DeleteFile(temp);
   }
-  return Available();
+  return package.Available();
+}
+}  // namespace
+
+bool Package::Install() const {
+  if (Available()) {
+    return true;
+  }
+  base::File source;
+  if (!Verify(*this, Location(*this, false), source)) {
+    return Available();
+  }
+  return Publish(*this,
+                 [&](base::File& staged) { return Copy(source, staged); });
+}
+
+const char* PortableCatalog() {
+#if defined(WAYFINCH_PORTABLE_CATALOG)
+  return WAYFINCH_PORTABLE_CATALOG;
+#else
+  return "";
+#endif
+}
+
+size_t Package::ImportLength() const {
+  // Bound the development WebUI message before copying or decoding it. The
+  // module contract allows larger files on disk than this transfer method.
+  if (!*PortableCatalog() || !*digest || bytes < 1 || bytes > 8 * 1024 * 1024 ||
+      (this != &kBlocking && this != &kRecall)) {
+    return 0;
+  }
+  return 4 * ((static_cast<size_t>(bytes) + 2) / 3);
+}
+
+bool Package::CanImport() const {
+  if (!ImportLength()) {
+    return false;
+  }
+  const auto target = Location(*this, true);
+  return !target.empty() && !base::PathExists(target);
+}
+
+std::string Package::Import(std::string_view encoded) const {
+  if (encoded.empty() || encoded.size() != ImportLength()) {
+    return "mismatch";
+  }
+  auto data = base::Base64Decode(encoded);
+  if (!data || data->size() != static_cast<size_t>(bytes) ||
+      base::HexEncodeLower(crypto::hash::Sha256(*data)) != digest) {
+    return "mismatch";
+  }
+  if (!Publish(*this, [&](base::File& staged) {
+        return staged.WriteAtCurrentPosAndCheck(*data);
+      })) {
+    return "storage";
+  }
+  return {};
 }
 
 base::ScopedNativeLibrary Package::Load() const {

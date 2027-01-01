@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/scoped_native_library.h"
 #include "base/values.h"
@@ -21,10 +22,16 @@ struct Package {
   bool Available() const;
   bool CanInstall() const;
   bool Install() const;
+  // Only portable test builds offer a local file chooser. The caller can
+  // supply bytes, never a path, module identity, or replacement digest.
+  size_t ImportLength() const;
+  bool CanImport() const;
+  std::string Import(std::string_view encoded) const;
   base::ScopedNativeLibrary Load() const;
 };
 extern const Package kBlocking;
 extern const Package kRecall;
+const char* PortableCatalog();
 
 // Only regular profiles in the browser process need the Rust core. Do not
 // introduce an import in the engine DLL shared with sandboxed child processes.

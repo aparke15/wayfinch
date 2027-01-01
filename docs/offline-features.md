@@ -1,0 +1,74 @@
+# A core browser with optional downloads
+
+The [Windows portable test](../windows/feature_delivery.py) builds one browser that supports request blocking and Recall. Its core archive contains neither optional DLL. Someone can take just that archive and its signed metadata, supply either feature with it, or add one later in Features. No network service is involved.
+
+**Use this only for local development.** Each run generates fresh test keys in memory. There is no publisher signature, update service or Windows registration. The executable shares the development preview’s identity. Use a disposable profile and keep this kit separate from Setup and installed copies. Review `notices/release-check.txt` before considering distribution.
+
+## Build once
+
+Start with the [optimized build prerequisites](optimized-build.md#build). These commands assume an existing pinned engine checkout in `D:\wf`. Use a new folder and a test build number between 1 and 65535.
+
+```powershell
+python -m pip install -r windows/requirements-release.txt
+python -B windows/packages.py --kit target/portable-kit build --portable-build 17 blocking recall
+python -B windows/engine.py build D:\wf --kit target/portable-kit --static --jobs 12
+python -B windows/packages.py --kit target/portable-kit stage D:\wf\src\out\WayfinchStatic --static
+$trust = python -B windows/feature_delivery.py build target/portable-kit target/offline
+if ($LASTEXITCODE -ne 0) { throw 'Could not build the test repository' }
+```
+
+Keep `$trust` separately. It is the SHA-256 of the public root from this run. On another machine, get it directly from the builder through an independent trusted channel. Computing it from a root that arrived beside an unknown package would let that package choose its own authority.
+
+The [package builder](../windows/packages.py) pins the base and both features before the engine builds. A marker in `chrome.dll` binds those hashes, module sizes, test versions, exact host build and reviewed privileges. The packer checks the compiled marker and builds the notices from the complete kit. After changing any of those inputs, rebuild the engine and make a new repository.
+
+## Take only what you want
+
+Each command creates a fresh copy and prints the bytes read for each file.
+
+```powershell
+python -B windows/feature_delivery.py stage target/offline target/core --trust $trust
+python -B windows/feature_delivery.py stage target/offline target/filter --trust $trust --include blocking
+python -B windows/feature_delivery.py stage target/offline target/search --trust $trust --include recall
+python -B windows/feature_delivery.py stage target/offline target/both --trust $trust --include blocking recall
+```
+
+For offline transfer, keep the following relative paths. The filenames under `targets` start with the digest of each file.
+
+| What to take | Files |
+| --- | --- |
+| Every copy | `trusted-root.json`, `repository/metadata/targets.json`, the files ending in `.release.json` and `.core.wfc` under `repository/targets/releases/17/` |
+| Request blocking | The file ending in `.blocking.dll` in that release folder |
+| Recall | The file ending in `.recall.dll` in that release folder |
+
+The [release checks](../contracts/releases/releases.py) authenticate the root and targets, enforce expiry, check release identity and verify the signed package manifest. The portable tool checks every extracted file, the exact runtime allowlist, notices and compiled marker. It stages under a temporary folder before renaming into place. An interrupted copy can be retried with the same destination if it was never published. An existing destination is always refused. Unselected feature files need not be present.
+
+## Add a feature later
+
+Launch the core with a fresh data directory. Never launch the test executable without a data directory.
+
+```powershell
+$data = Join-Path (Resolve-Path target) ('portable-profile-' + [guid]::NewGuid().ToString('N'))
+& .\target\core\browser\wayfinch.exe "--user-data-dir=$data" --no-first-run --no-default-browser-check brave://wayfinch/
+```
+
+1. Choose **Choose file…** on a feature that was left out. Select its DLL from the same release folder. Only this file is read. Cancel to discard the selection.
+2. Choose **Install**. The browser checks the original bytes against its own pin on a worker. It verifies the staged copy again, publishes it under the fixed shared filename, then adds it to this profile. No page can nominate a destination or a different hash. A concurrent installation can supply the identical verified copy.
+3. Choose **Turn on** separately. Recall starts with recording off. Another profile may choose **Add to profile** with no second copy. **Remove** leaves the shared file and this profile’s data in place.
+
+In a copy with a supplied package, **Install** uses the local `packages` directory. Restoring a missing shared file leaves the feature off. The chooser supports files up to 8 MiB to bound the browser message. The module contract permits larger files using the offline staging path. An unrecognized existing file is never replaced.
+
+## Reproduce the checks
+
+```powershell
+python -B -m unittest discover -s windows -p test_feature_delivery.py
+node windows/test-browser.mjs target/core/browser catalog base
+node windows/test-browser.mjs target/core/browser sandbox
+node windows/test-browser.mjs target/filter/browser catalog blocking
+node windows/test-browser.mjs target/search/browser catalog recall
+node windows/test-browser.mjs target/both/browser catalog
+node windows/test-browser.mjs target/both/browser delivery
+```
+
+On January 1, 2027 the four Windows x64 copies had the same `chrome.dll` hash. The core-only test read zero optional DLL bytes. Choosing blocking added 3,433,984 bytes and choosing Recall added 6,081,536. These measurements are for local test build 17. The [browser test](../windows/test-delivery.mjs) uses a private debugging pipe to select files in a disposable copy, then presses the controls. It checks cancellation, wrong files, stale actions, inaccessible storage, retry, restart and concurrent installation by two profiles. The [packaging tests](../windows/test_feature_delivery.py) simulate a full disk and interruption.
+
+This covers the offline part of [C3–C5 and C7–C8](windows-mvp-work.md). It leaves hosted updates, publisher identity, substitution of an old shared file during maintenance, Setup compatibility, rollback and independent clean-machine checks open. The [proposed update policy](update-policy.md) still needs owner review. Each repository is a fresh test with its own root. Never use this stateless staging tool to update an existing copy.

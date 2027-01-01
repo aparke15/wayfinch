@@ -21,6 +21,8 @@ The [Windows preset](../windows/browser/lean.gni) leaves out several upstream fe
 
 ## Four separate decisions
 
+The [offline feature test](offline-features.md) uses one development host across all four file combinations. It can import just the requested file after first launch.
+
 The Windows [Features page](windows.md#optional-features) explains what each package sees, stores and keeps before you install it. Installing never turns a feature on.
 
 1. **Available.** The host knows a first-party package and can verify it. A file in a directory cannot register a new feature. The proposed [module contract](module-contract.md) defines the entries.

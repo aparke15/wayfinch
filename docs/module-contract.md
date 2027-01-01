@@ -176,14 +176,14 @@ The hashes match the small text files in [payloads](../contracts/modules/payload
 
 ## Work for later assignments
 
-This assignment changes none of these files.
+The [portable development exercise](offline-features.md) now covers one host, signed offline targets and a user-selected file. The installed preview still uses its original package format.
 
 | File | What must change | Assignment |
 | --- | --- | --- |
-| [packages.py](../windows/packages.py) | Build and sign modules first, then give the browser every supported entry, even when no file is included. Today an absent module gets an empty hash and size 0. Choose the build number before compiling the browser, so that it can check `host`. | C3, E5 |
-| [release_package.py](../windows/release_package.py) | Allow a supported module without a file. Write the entries into the release description. Today `catalog.json` lists only included files. | C3 |
-| [distribute.py](../windows/distribute.py), [distribution_notices.py](../windows/distribution_notices.py) | Take the build number from the kit. Cover the notices of a module that is supplied separately. | C3, E7 |
-| [packages.cc](../windows/browser/packages.cc) | Check the build range and privileges. Accept a verified download as a source. Replace an old or damaged shared file atomically, which `Install` refuses today. Keep the check on open files before loading. | C4, C5 |
+| [packages.py](../windows/packages.py) | Portable builds fix the number and supported entries before compiling. Add publisher signing before freezing the file hashes for distribution. | C3, E5 |
+| [feature_delivery.py](../windows/feature_delivery.py) | A signed portable core can omit every optional file. Carry that separation into a supported installation and update format. | C3 |
+| [distribute.py](../windows/distribute.py), [distribution_notices.py](../windows/distribution_notices.py) | The portable path includes notices for all supported modules. Integrate that build identity and notice set into the production coordinator. | C3, E7 |
+| [packages.cc](../windows/browser/packages.cc) | The portable host accepts a verified local import. Add hosted delivery and a maintenance path for safely replacing a known earlier file. Keep the check on open files before loading. | C4, C5 |
 | [Payload.cs](../windows/setup/Payload.cs) | Accept a supported module that is not included. Verify a shared file against its entry. Today a separately downloaded one is an unknown file, and the installation fails its check. | C5, C6 |
 | [Deployment.cs](../windows/setup/Deployment.cs), [DeploymentSafety.cs](../windows/setup/DeploymentSafety.cs) | Follow the plan above. Today `RequireSources` stops an update or a return when a module file is missing. | C6 |
 | [DeploymentModules.cs](../windows/setup/DeploymentModules.cs) | Recognize and remove a shared file that was downloaded separately. | C5, C6 |

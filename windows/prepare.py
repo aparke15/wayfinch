@@ -434,6 +434,7 @@ def resources():
                  stem + ".css": ui / (stem + ".css")}
         if name == "Features":
             files["blocking.js"] = ui / "blocking.js"
+            files["import.js"] = ui / "import.js"
         lines.append(f"inline constexpr Resource k{name}Resources[] = {{")
         for path, file in files.items():
             lines.append(f'  {{"{path}", {literal(file)}}},')

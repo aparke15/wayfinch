@@ -74,7 +74,7 @@ function action(section, name, label, style = '') {
   section.querySelector('.actions').append(button);
 }
 
-function render(id, {state, available, canInstall, active, bytes}, coreUnavailable) {
+function render(id, {state, available, canInstall, canImport, active, bytes}, coreUnavailable) {
   const section = find('#' + id);
   const status = section.querySelector('.status');
   section.querySelector('.actions').replaceChildren();
@@ -87,8 +87,10 @@ function render(id, {state, available, canInstall, active, bytes}, coreUnavailab
   if (state === 0) {
     const size = (bytes / 1e6).toLocaleString(undefined, {maximumFractionDigits: 1}) + ' MB';
     status.textContent = available ? 'Installed on this device' :
-        canInstall ? 'Available offline · ' + size : 'Package unavailable in this build';
+        canInstall ? 'Available offline · ' + size :
+        canImport ? 'Add from a file · ' + size : 'Package unavailable in this build';
     if (available || canInstall) action(section, 'install', available ? 'Add to profile' : 'Install');
+    else if (canImport) packageImport.offer(section, bytes, revision);
     return;
   }
   if (state === 2) {
@@ -97,6 +99,7 @@ function render(id, {state, available, canInstall, active, bytes}, coreUnavailab
   } else {
     status.textContent = available ? 'Off' : 'Off · Package unavailable';
     if (available) action(section, 'enable', 'Turn on');
+    else if (canInstall || canImport) packageImport.offer(section, bytes, revision, true, canInstall);
   }
   action(section, 'remove', 'Remove');
 }
@@ -247,6 +250,11 @@ window.wayfinchStatus = data => {
   message.textContent = error || (data.stale
       ? 'These settings changed in another window. Review the current choices and try again.'
       : 'Change failed. Check the package, profile and any network filters.');
+  const importFailure = packageImport.update(data);
+  if (importFailure) {
+    message.textContent = importFailure;
+    message.hidden = false;
+  }
   const sections = [...document.querySelectorAll('#features section')];
   const count = sections.filter(section => data[section.id].active).length;
   find('#summary').textContent = count + ' of ' + sections.length + ' on';
@@ -265,6 +273,7 @@ window.wayfinchStatus = data => {
     returnFocus = undefined;
   }
   ruleFocus?.();
+  if (importFailure) message.focus();
 };
 
 window.wayfinchRefused = () => {
@@ -274,6 +283,7 @@ window.wayfinchRefused = () => {
   captureRequest = returnFocus = recallRequest = undefined;
   searching = refreshAfterSearch = false;
   blockingTools.refused();
+  packageImport.reset();
   pending(false);
   if (request) {
     showCaptureError(text);

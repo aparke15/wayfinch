@@ -77,6 +77,8 @@ Wayfinch works with nothing installed. Before you install a feature, open **What
 
 Installing and turning on are separate steps. Choose **Install** to add a feature, which stays off. The browser copies that one package from the adjacent `packages` folder into its installation directory and adds it to the current profile. A second profile can choose **Add to profile** without another copy. **Turn on** starts the service in this profile, including after a restart. **Turn off** unloads it for that profile. **Remove** stops it and clears the profile registration. Neither deletes your filter list or Recall data. A shared package stays available to other profiles.
 
+The separate [offline feature test](offline-features.md) adds **Choose file…** for supported packages omitted from the download. It works with the same build’s verified files. The installed preview still uses the packages supplied by Setup.
+
 ### Request blocking
 
 Enter one network filter per line before turning it on. For example, `||ads.example^$script` blocks script requests to a fictional host. Choose **Check rules** to validate up to 128 KiB of local text without saving. A line number takes you to the problem. **Turn on** checks again before saving. Reload pages that were already open when you turned it on.

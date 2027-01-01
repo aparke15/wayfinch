@@ -47,6 +47,10 @@ class Profile : public base::SupportsUserData::Data,
               std::string rules,
               std::string revision,
               Reply reply);
+  void Import(std::string id,
+              std::string encoded,
+              std::string revision,
+              Reply reply);
   void ReviewRules(std::string rules,
                    std::string revision,
                    bool save,

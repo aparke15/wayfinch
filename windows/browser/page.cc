@@ -41,6 +41,7 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "wayfinch/hooks.h"
+#include "wayfinch/packages.h"
 #include "wayfinch/profile.h"
 #include "wayfinch/resources.h"
 #include "wayfinch/wayfinch.h"
@@ -80,6 +81,9 @@ class Handler : public content::WebUIMessageHandler,
     web_ui()->RegisterMessageCallback(
         "wayfinchChange",
         base::BindRepeating(&Handler::Change, base::Unretained(this)));
+    web_ui()->RegisterMessageCallback(
+        "wayfinchImport",
+        base::BindRepeating(&Handler::Import, base::Unretained(this)));
     web_ui()->RegisterMessageCallback(
         "wayfinchReviewRules",
         base::BindRepeating(&Handler::ReviewRules, base::Unretained(this)));
@@ -192,6 +196,31 @@ class Handler : public content::WebUIMessageHandler,
     }
     profile->Change(
         id, action, rules, args[3].GetString(),
+        base::BindOnce(&Handler::Status, weak_factory_.GetWeakPtr()));
+  }
+
+  void Import(const base::ListValue& args) {
+    if (!IsJavascriptAllowed()) {
+      return;
+    }
+    auto profile = GetProfile(true);
+    if (!profile || args.size() != 3 || !args[0].is_string() ||
+        !args[1].is_string() || !args[2].is_string() ||
+        args[2].GetString().size() > 20) {
+      CallJavascriptFunction("wayfinchRefused");
+      return;
+    }
+    const auto& id = args[0].GetString();
+    const auto& data = args[1].GetString();
+    const Package* package = id == kBlocking.id ? &kBlocking
+                             : id == kRecall.id ? &kRecall
+                                                : nullptr;
+    if (!package || (!data.empty() && data.size() != package->ImportLength())) {
+      CallJavascriptFunction("wayfinchRefused");
+      return;
+    }
+    profile->Import(
+        id, data, args[2].GetString(),
         base::BindOnce(&Handler::Status, weak_factory_.GetWeakPtr()));
   }
 

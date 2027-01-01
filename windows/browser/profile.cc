@@ -75,6 +75,9 @@ class Worker {
 
   base::DictValue Inspect() {
     base::DictValue result;
+    if (*PortableCatalog()) {
+      result.Set("portable", PortableCatalog());
+    }
     result.Set("coreUnavailable", !core_);
     result.Set("appearance", Appearance({}));
     result.Set("blocking", Status(kBlocking, blocking_active_));
@@ -164,6 +167,48 @@ class Worker {
     }
     return {std::move(result), publish,
             publish ? std::move(next_blocking) : nullptr};
+  }
+
+  base::DictValue Import(std::string id,
+                         std::string encoded,
+                         std::string revision) {
+    const Package* package = id == kBlocking.id ? &kBlocking
+                             : id == kRecall.id ? &kRecall
+                                                : nullptr;
+    const bool current = revision == base::NumberToString(revision_);
+    const int state = package ? State(*package) : -1;
+    bool changed = false;
+    std::string error;
+    if (current && package && core_ &&
+        (state == WAYFINCH_ABSENT || state == WAYFINCH_DISABLED)) {
+      // Restoring a missing shared copy must never start the feature. An
+      // empty payload can only request the existing, verified offline source.
+      if (encoded.empty()) {
+        if (state != WAYFINCH_DISABLED || !package->Install()) {
+          error = "storage";
+        }
+      } else {
+        error = package->Import(encoded);
+      }
+      if (error.empty()) {
+        changed = state == WAYFINCH_DISABLED ||
+                  core_->change(profile_.c_str(), package->id, WAYFINCH_INSTALL,
+                                true) >= 0;
+        if (changed) {
+          ++revision_;
+          if (package == &kBlocking && !rules_) {
+            rules_.emplace(directory_);
+          }
+        } else {
+          error = "profile";
+        }
+      }
+    }
+    auto result = Inspect();
+    result.Set("changed", changed);
+    result.Set("stale", !current);
+    result.Set("importError", std::move(error));
+    return result;
   }
 
   ChangeResult ReviewRules(std::string text, std::string revision, bool save) {
@@ -282,6 +327,7 @@ class Worker {
     result.Set("available", available);
     result.Set("bytes", package.bytes);
     result.Set("canInstall", core_ && !available && package.CanInstall());
+    result.Set("canImport", core_ && !available && package.CanImport());
     result.Set("active", active);
     return result;
   }
@@ -462,6 +508,24 @@ void Profile::Change(std::string id,
             }
             self->changed_.Notify();
             std::move(reply).Run(std::move(result.status));
+          },
+          weak_factory_.GetWeakPtr(), std::move(reply)));
+}
+
+void Profile::Import(std::string id,
+                     std::string encoded,
+                     std::string revision,
+                     Reply reply) {
+  worker_.AsyncCall(&Worker::Import)
+      .WithArgs(std::move(id), std::move(encoded), std::move(revision))
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, Reply reply, base::DictValue status) {
+            if (self) {
+              if (status.FindBool("changed").value_or(false)) {
+                self->changed_.Notify();
+              }
+              std::move(reply).Run(std::move(status));
+            }
           },
           weak_factory_.GetWeakPtr(), std::move(reply)));
 }

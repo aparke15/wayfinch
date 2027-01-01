@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="modules.css">
   <script src="modules.js" defer></script>
   <script src="blocking.js" defer></script>
+  <script src="import.js" defer></script>
 </head>
 <body>
   <main>
@@ -35,7 +36,18 @@
       <li><strong>Turn off</strong> <span>Stops it. Your data stays.</span></li>
       <li><strong>Remove</strong> <span>Stops it and takes it off this profile. Your data and the shared package stay on this device.</span></li>
     </ul>
-    <p id="error" class="error" role="alert" hidden></p>
+    <p id="error" class="error" role="alert" tabindex="-1" hidden></p>
+    <dialog id="import" aria-labelledby="import-title" aria-describedby="import-detail">
+      <h3 id="import-title"></h3>
+      <p id="import-detail"></p>
+      <label for="import-file">Package file</label>
+      <input id="import-file" type="file" accept=".dll" aria-describedby="import-status" autofocus>
+      <p id="import-status" role="status"></p>
+      <div class="buttons">
+        <button id="import-cancel" type="button" class="secondary">Cancel</button>
+        <button id="import-confirm" type="button" disabled>Install</button>
+      </div>
+    </dialog>
     <div id="features" aria-busy="true">
       <section id="blocking" aria-labelledby="blocking-name">
         <div class="row">
@@ -196,7 +208,7 @@
         </dialog>
       </section>
     </div>
-    <footer>Packages are copied from this build, never downloaded. They run with the browser’s own privileges.</footer>
+    <footer>Packages run with the browser’s own privileges. Wayfinch checks each file against this build before it can run. No packages are downloaded here.</footer>
   </main>
 </body>
 </html>

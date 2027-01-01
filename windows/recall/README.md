@@ -37,7 +37,7 @@ The scan covers the document and open shadow roots, including hidden and disable
 - **Closed shadow roots are invisible.** The script cannot find password controls inside them. Text placed directly in a closed host may be read even if it is not slotted. The Windows host also uses the browser's password detection, which has limits of its own.
 - **One run covers one document.** A sign-in form in an iframe does not set `password` for its parent. The Windows host runs the password-only check in each subframe. Frame text is never read.
 - **A revealed password can look like ordinary text input.** Without a password type, purpose or CSS mask it is not detected. Its value is still not read.
-- **Custom editors vary.** Editable regions, text-entry roles, Monaco, CodeMirror and Ace are skipped. Another script editor that copies input into plain elements cannot be recognized. The same applies to a page that prints a secret as text.
+- **Custom editors vary.** Editable regions, text-entry roles, Monaco, CodeMirror, Ace and xterm.js terminals are skipped. Another script editor that copies input into plain elements cannot be recognized. The same applies to a page that prints a secret as text.
 - **Visible means rendered by CSS.** Offscreen, clipped, covered, tiny and screen-reader-only text is included. So is offscreen `content-visibility: auto` text. Pages behind a modal dialog are included unless marked inert.
 - **Some visible text is omitted.** This covers native buttons, SVG and canvas text, generated CSS content and image alternatives.
 - **Work is limited.** The password scan stops at 300,000 elements or about 100 ms and returns `null`. The text walk stops at 100,000 nodes, 2 Mi UTF-16 units or about 150 ms and returns what it has without a truncation flag. Time is checked between nodes. One browser style or layout update can take longer.
@@ -48,4 +48,4 @@ The scan covers the document and open shadow roots, including hidden and disable
 node --test windows/recall/extract.test.mjs
 ```
 
-These tests use a stand-in DOM. The [browser test](../test-recall.mjs) covers form omission, view source, a masked field in a sandboxed frame and a password field added after recording. Its timed checks need an active, unlocked desktop. Closed shadow roots, custom editors and slots still need checks in the compiled browser.
+These tests use a stand-in DOM. The [browser test](../test-recall.mjs) covers form omission, view source, a masked field in a sandboxed frame and a password field added after recording. Its timed checks need an active, unlocked desktop. The [boundary tests](../../docs/recording-boundaries.md) run this script on real pages with editors, slots and shadow roots, and list one timing gap in the host.

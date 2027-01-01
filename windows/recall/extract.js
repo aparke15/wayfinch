@@ -99,9 +99,9 @@
       'object', 'embed', 'audio', 'video', 'canvas', 'svg',
     ]);
     const EDIT_ROLE = /(?:^|\s)(?:textbox|searchbox|combobox|spinbutton)(?:\s|$)/;
-    // Script editors that draw a copy of a hidden textarea into plain elements.
+    // Script editors and terminals that draw a copy of typed text into plain elements.
     const EDITOR =
-        /(?:^|\s)(?:monaco-editor|codemirror|cm-editor|ace_editor)(?:\s|$)/;
+        /(?:^|\s)(?:monaco-editor|codemirror|cm-editor|ace_editor|xterm)(?:\s|$)/;
 
     const skipped = (element, tag) => {
       if (SKIP.has(tag) || hasAttribute(element, 'inert') ||

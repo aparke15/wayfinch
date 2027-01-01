@@ -448,11 +448,12 @@ def open_portable(read, identity, trusted_root, now, selected=()):
     return release, package, files, modules
 
 
-def plan_modules(read, targets, release, files, installed, withdrawn):
+def plan_modules(read, targets, release, files, installed, withdrawn, *, downloads=None):
     """Say what happens to each installed module. Nothing here can stop the browser.
 
     This follows plan() in the module contract, and also checks that a download
-    is really there. files comes from the signed package manifest.
+    is really there. files comes from the signed package manifest. If supplied,
+    downloads receives only verified external files needed for this update.
     """
     usable, _ = module_contract.supported(release)
     carried, _ = module_contract.included(files, release)
@@ -469,7 +470,9 @@ def plan_modules(read, targets, release, files, installed, withdrawn):
             elif name in carried:
                 plan[name] = "update"
             elif "target" in item:
-                _module_target(read, targets, item)
+                data = _module_target(read, targets, item)
+                if downloads is not None:
+                    downloads[name] = data
                 plan[name] = "update"
         except Refused:
             pass
@@ -512,6 +515,18 @@ def check_update(read, client, now, trigger="automatic"):
     refusal: it may hold a newer root or withdrawn modules. Installing, not checking, raises
     high_water.
     """
+    decision, state, _ = prepare_update(read, client, now, trigger)
+    return decision, state
+
+
+def prepare_update(read, client, now, trigger="automatic"):
+    """Like check_update, also return the authorized payload, or None.
+
+    Keep the exact bytes verified by the decision. Do not fetch them again.
+    As for open_portable, callers still need to check the archive contents,
+    catalog and paths against the manifest. This does not authorize a later
+    install without rechecking freshness, withdrawals and pauses.
+    """
     if trigger not in ("automatic", "manual", "file"):
         raise ValueError("Unknown trigger")
     client = copy.deepcopy(client)
@@ -522,13 +537,17 @@ def check_update(read, client, now, trigger="automatic"):
         client["restore_floor"] = max(client["restore_floor"], targets["wayfinch"]["restore_floor"])
         result = _offer(release, targets, client, trigger)
         decision = {"result": result, "build": release["build"], "urgency": release["urgency"]}
+        payload = None
         if result == "update":
-            files = check_package(_fetch(read, targets, release["package"]["target"], "package"), release, root)
+            package = _fetch(read, targets, release["package"]["target"], "package")
+            files = check_package(package, release, root)
+            downloads = {}
             decision["modules"] = plan_modules(read, targets, release, files, client["modules"],
-                                               client["withdrawn_modules"])
-        return decision, client
+                                               client["withdrawn_modules"], downloads=downloads)
+            payload = release, package, files, downloads
+        return decision, client, payload
     except Refused as exc:
-        return {"result": "refused", "code": exc.code}, client
+        return {"result": "refused", "code": exc.code}, client, None
 
 
 def check_restore(previous, client):

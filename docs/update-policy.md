@@ -221,6 +221,8 @@ Before replacing the timestamp, run the publication checks in [releases.py](../c
 
 Setup and the packaged programs must be publisher-signed before the package is sealed. Their signatures change the bytes that the package lists.
 
+The [loopback update rehearsal](offline-features.md#rehearse-an-update-on-loopback) exercises publication, rollout, pause, retry and partial feature delivery with real portable development packages. Hosted staging and the installed updater remain separate work.
+
 ## Answers for B1
 
 These answer [What B1 needs from E1](windows-identity.md#what-b1-needs-from-e1).

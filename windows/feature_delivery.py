@@ -56,37 +56,53 @@ def _pin(size, digest):
     return {"length": size, "hashes": {"sha256": digest}}
 
 
-def _metadata(folder, now, package_key, targets, description):
-    # Follow the release contract, including separate roles. One fresh root
-    # per test. These private objects never leave this process.
-    keys = {role: ec.generate_private_key(ec.SECP256R1()) for role in ("root", "targets", "snapshot", "timestamp")}
-    public = {role: _public(key) for role, key in keys.items()}
-    ids = {role: release.key_id(key) for role, key in public.items()}
+class DevelopmentMetadata:
+    """Issue consecutive snapshots for one test. Private keys stay in memory."""
 
-    def sign(role, **fields):
-        expiry = now + timedelta(days={"root": 30, "targets": 14, "snapshot": 7, "timestamp": 2}[role])
-        signed = {"_type": role, "spec_version": "1.0.34", "version": 1,
+    def __init__(self, now, package_keys):
+        self.now = now
+        self.version = 0
+        self.keys = {name: ec.generate_private_key(ec.SECP256R1())
+                     for name in ("root", "targets", "snapshot", "timestamp")}
+        public = {role: _public(key) for role, key in self.keys.items()}
+        self.ids = {role: release.key_id(key) for role, key in public.items()}
+        self.root = self._sign("root", 1, consistent_snapshot=True,
+                               keys={self.ids[role]: key for role, key in public.items()},
+                               roles={role: {"keyids": [key], "threshold": 1} for role, key in self.ids.items()},
+                               wayfinch={**IDENTITY, "package_keys": {release.key_id(k): k for k in package_keys}})
+
+    def _sign(self, role, version, **fields):
+        expiry = self.now + timedelta(days={"root": 30, "targets": 14, "snapshot": 7, "timestamp": 2}[role])
+        signed = {"_type": role, "spec_version": "1.0.34", "version": version,
                   "expires": expiry.strftime("%Y-%m-%dT%H:%M:%SZ"), **fields}
-        signature = keys[role].sign(release.signed_bytes(signed), ec.ECDSA(hashes.SHA256()))
-        return release.encode({"signed": signed, "signatures": [{"keyid": ids[role], "sig": signature.hex()}]})
+        signature = self.keys[role].sign(release.signed_bytes(signed), ec.ECDSA(hashes.SHA256()))
+        return release.encode({"signed": signed, "signatures": [{"keyid": self.ids[role], "sig": signature.hex()}]})
 
-    def ref(data):
-        return {"version": 1, **_pin(len(data), release.digest(data))}
+    def issue(self, targets, description, *, rollout=100, paused_through=0):
+        self.version += 1
+        version = self.version
 
-    root = sign("root", consistent_snapshot=True, keys={ids[role]: key for role, key in public.items()},
-                roles={role: {"keyids": [key], "threshold": 1} for role, key in ids.items()},
-                wayfinch={**IDENTITY, "package_keys": {release.key_id(package_key): package_key}})
-    channel = {"channel": IDENTITY["channel"]}
-    listing = sign("targets", targets=targets, wayfinch={
-        **channel, "releases": [{"schema": 1, "target": description}], "rollout": 100,
-        "restore_floor": 1, "withdrawn_modules": []})
-    snapshot = sign("snapshot", wayfinch=channel, meta={"targets.json": ref(listing)})
-    stamp = sign("timestamp", wayfinch={**channel, "paused_through": 0}, meta={"snapshot.json": ref(snapshot)})
+        def ref(data):
+            return {"version": version, **_pin(len(data), release.digest(data))}
+
+        channel = {"channel": IDENTITY["channel"]}
+        listing = self._sign("targets", version, targets=targets, wayfinch={
+            **channel, "releases": [{"schema": 1, "target": description}], "rollout": rollout,
+            "restore_floor": 1, "withdrawn_modules": []})
+        snapshot = self._sign("snapshot", version, wayfinch=channel, meta={"targets.json": ref(listing)})
+        stamp = self._sign("timestamp", version, wayfinch={**channel, "paused_through": paused_through},
+                           meta={"snapshot.json": ref(snapshot)})
+        return {f"{version}.targets.json": listing, f"{version}.snapshot.json": snapshot, "timestamp.json": stamp}
+
+
+def _metadata(folder, now, package_key, targets, description):
+    signer = DevelopmentMetadata(now, [package_key])
+    files = signer.issue(targets, description)
+    files.update({"1.root.json": signer.root, "targets.json": files["1.targets.json"]})
     folder.mkdir()
-    for name, data in (("1.root", root), ("targets", listing), ("1.targets", listing),
-                       ("1.snapshot", snapshot), ("timestamp", stamp)):
-        (folder / f"{name}.json").write_bytes(data)
-    return root
+    for name, data in files.items():
+        (folder / name).write_bytes(data)
+    return signer.root
 
 
 def _check_host(path, marker):
@@ -237,9 +253,9 @@ def _extract(core, records, modules, description, staged):
         (staged / "packages" / f"{name}.dll").write_bytes(data)
 
 
-def verify_and_stage(bundle, output, trust, selected):
-    """Return the authenticated release description and bytes read for this copy."""
-    _destination(bundle, output)
+def read_bundle(bundle, trust, selected, now):
+    """Read the chosen signed files. The core still needs _extract's content checks."""
+    pack._lstat(bundle)
     root = pack._read(bundle / "trusted-root.json", release.LIMITS["root"])
     if release.digest(root) != trust:
         raise ValueError("Wrong trust root for this test")
@@ -264,8 +280,15 @@ def verify_and_stage(bundle, output, trust, selected):
         transfers[name] = len(data)
         return data
 
-    description, core, records, modules = release.open_portable(
-        read, IDENTITY, root, datetime.now(timezone.utc), selected)
+    payload = release.open_portable(read, IDENTITY, root, now, selected)
+    return root, payload, transfers
+
+
+def verify_and_stage(bundle, output, trust, selected):
+    """Return the authenticated release description and bytes read for this copy."""
+    _destination(bundle, output)
+    _, (description, core, records, modules), transfers = read_bundle(
+        bundle, trust, selected, datetime.now(timezone.utc))
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         staged = Path(temp) / "copy"
         staged.mkdir()

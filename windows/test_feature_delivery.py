@@ -31,20 +31,20 @@ def notices(kit, folder, *, portable):
         (folder / f"{name}.txt").write_text("Test " + name, encoding="ascii")
 
 
-def make_kit(kit):
+def make_kit(kit, build=17):
     (kit / "browser/locales").mkdir(parents=True)
     (kit / "packages").mkdir()
     for name in delivery.static_runtime.FILES | {"1.2.3.4.manifest"}:
-        (kit / "browser" / name).write_bytes(binary(name.encode()))
+        (kit / "browser" / name).write_bytes(binary(f"{name}/{build}".encode()))
     pins = {"base": packages.digest(kit / "browser/wayfinch.dll")}
     sizes = {}
     for name in packages.MODULES:
         item = kit / f"packages/{name}.dll"
-        item.write_bytes(binary(name.encode()))
+        item.write_bytes(binary(f"{name}/{build}".encode()))
         pins[name], sizes[name] = packages.digest(item), item.stat().st_size
     (kit / "catalog.json").write_text(json.dumps(pins), encoding="ascii")
-    (kit / "package_hashes.h").write_text("\n".join(packages.package_header(pins, sizes, 17)) + "\n", encoding="ascii")
-    (kit / "browser/chrome.dll").write_bytes(binary(packages.portable_id(17, pins, sizes).encode()))
+    (kit / "package_hashes.h").write_text("\n".join(packages.package_header(pins, sizes, build)) + "\n", encoding="ascii")
+    (kit / "browser/chrome.dll").write_bytes(binary(packages.portable_id(build, pins, sizes).encode()))
 
 
 class PortableTests(unittest.TestCase):

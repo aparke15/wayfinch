@@ -725,10 +725,16 @@ async function run() {
     execFileSync('python', [path.join(root, 'windows', 'packages.py'), '--kit', path.dirname(from),
       'stage', from, '--destination', to], {windowsHide: true});
   }
+  function installDelivered(ids) {
+    if (ids.length) execFileSync('python', [path.join(root, 'windows', 'packages.py'), '--kit', kit,
+      'install', app, ...ids], {windowsHide: true});
+  }
   copyRuntime(source, app);
   fs.mkdirSync(packages);
   if (activity === 'transition') {
-    assert.equal(process.argv.length, 6, 'Pass an earlier browser folder and base, blocking, recall or both');
+    const delivered = process.argv[6] === 'delivered';
+    assert.equal(process.argv.length, delivered ? 7 : 6,
+        'Pass an earlier browser folder, base, blocking, recall or both, and optionally delivered');
     const earlier = path.resolve(process.argv[4]);
     copyRuntime(earlier, previousApp);
     server.listen(0, '127.0.0.1');
@@ -736,6 +742,7 @@ async function run() {
     return checkTransition({
       browser, settings, networkService, previousApp, app, oldKit: path.dirname(earlier), kit, userData, profile,
       selection: process.argv[5], site: 'http://127.0.0.1:' + server.address().port + '/',
+      installDelivered: delivered ? installDelivered : null,
     });
   }
   if (activity === 'blocking') {
@@ -750,8 +757,7 @@ async function run() {
       const earlier = path.resolve(process.argv[4]);
       copyRuntime(earlier, previousApp);
       supplyBothHosts({previousApp, app, oldKit: path.dirname(earlier), kit}, both);
-      upgrade = () => execFileSync('python', [path.join(root, 'windows', 'packages.py'), '--kit', kit,
-        'install', app, ...both], {windowsHide: true});
+      upgrade = () => installDelivered(both);
     } else {
       both.forEach(offer);
     }

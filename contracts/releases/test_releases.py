@@ -75,6 +75,37 @@ class CaseTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.results[name][0], case["expect"])
 
+    def test_prepare_keeps_only_authorized_transfers_and_never_refetches(self):
+        for name, case in fixtures.CASES.items():
+            if case.get("check", "update") != "update":
+                continue
+            with self.subTest(name):
+                folder = self.folder / name
+                record = json.loads((folder / "case.json").read_bytes())
+                client = {**record["client"], "root": (folder / "trusted-root.json").read_bytes()}
+                source = releases.reader(folder / "repository")
+                fetched = {}
+
+                def read(path, limit):
+                    self.assertNotIn(path, fetched)
+                    fetched[path] = source(path, limit)
+                    return fetched[path]
+
+                decision, state, payload = releases.prepare_update(
+                    read, client, releases.moment(record["now"]), record["trigger"])
+                self.assertEqual((decision, state), self.results[name])
+                if decision["result"] != "update":
+                    self.assertIsNone(payload)
+                    continue
+                description, package, records, modules = payload
+                self.assertEqual(releases.digest(package), description["package"]["sha256"])
+                self.assertEqual(description["build"], decision["build"])
+                carried, _ = releases.module_contract.included(records, description)
+                self.assertEqual(set(modules), {key for key, action in decision["modules"].items()
+                                               if action == "update" and key not in carried})
+                for key, data in modules.items():
+                    self.assertEqual(data, fixtures.MODULES[key])
+
     def test_every_case_keeps_the_expected_state(self):
         def contains(actual, expected):
             for key, value in expected.items():

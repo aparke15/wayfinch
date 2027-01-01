@@ -108,6 +108,36 @@ The test copies only the selected packages. It activates the selection on the ea
 
 On January 1, 2027 all four selections passed from test build 17 to 18 and again from 17 to 19 of the same pinned engine. Build 17 predates pause support. The test uses a separate disposable copy of each runtime and switches between the copies while both are closed. It exercises profile compatibility only. It cannot authorize a downgrade, establish compatibility across engine versions or verify the Setup transaction.
 
+## Rehearse an update on loopback
+
+The [update rehearsal](../windows/update_rehearsal.py) exercises the development feed and the [reference client](../contracts/releases/releases.py) without replacing any installation. Use two **complete test repositories** made by the build step above. The second needs a higher build number, a changed core and changed versions of both optional DLLs. Retain the root digests printed by the two builders separately as `$earlierTrust` and `$trust`.
+
+```powershell
+python -B -m unittest discover -s windows -p test_update_rehearsal.py
+python -B windows/update_rehearsal.py target/earlier-offline target/later-offline --earlier-trust $earlierTrust --trust $trust --check-browser
+```
+
+Omit `--check-browser` to exercise the transfers and verify the archive contents without launching either browser. Allow several GiB of temporary space. The program deletes its copies on exit. Each phase has a separate purpose.
+
+1. The publisher verifies the two local repositories independently, including every optional file. It creates one temporary development root that recognizes the two package keys. The original signed core archives and DLLs stay byte for byte the same.
+2. The publisher checks each snapshot before replacing the timestamp. A small HTTP server serves only the test files from memory on `127.0.0.1`. Closing the test stops the server. No private key is written to disk.
+3. The client follows the signed timestamp, snapshot, targets and release description. It checks the core and requests only the installed features. It retains the bytes it verified. The test fails if a check fetches a file twice or changes the installation record.
+4. With `--check-browser`, each case starts a disposable profile on the earlier build, changes to the delivered files while closed and restarts the new browser once. The test checks the actual DLLs, saved choices, request blocking, private isolation, location denial, network sandbox and Recall’s recording controls. It requires the profile to remain free of a Recall index and key.
+
+The client exercises a closed rollout, both sides of a 10% rollout, a manual check and an emergency pause after download. A missing snapshot, replayed or expired timestamp, wrong channel and interrupted core must produce no payload. Publication must refuse missing files even at 0% rollout. If a feature disappears **after** publication, the other downloads can proceed.
+
+On January 1, 2027 the Windows 11 rehearsal used portable builds 17 and 19. All four normal selections retained exactly their installed features. Three additional profiles started with both features enabled.
+
+| Failure after publication | Result at startup and after restart |
+| --- | --- |
+| Neither optional file available | Core usable, both features paused |
+| Recall file missing | Request blocking active, Recall paused |
+| One changed byte in the blocking file | Recall search active with recording off, blocking paused |
+
+The saved rule list survived each failure. The reference client also paused Recall after an interrupted transfer, accepted a retry when the files returned and refused a policy rollback below the newer profile floor. The [two-build profile test](#use-a-profile-across-two-builds) separately exercises older readers and explicit resume.
+
+This is a local rehearsal for [C6, C8, E3 and E4](windows-mvp-work.md). The client’s installation record lives in memory. The final check simulates a finished installation to test the profile floor. There is no hosted channel, durable update state, metered-network handling, Windows publisher signature, About integration or Setup handoff. The development root is disposable and cannot authorize a public update.
+
 ## Portable build 19
 
 The January 1 run on Windows 11 x64 used the [optimized runtime](optimized-build.md) after [remapping the local source path](notices.md#build-paths-in-the-optimized-browser). All four selections used the same 29 browser files, totaling 470,943,744 bytes on disk. The feature delivery tool read only the selected DLLs. The signed core included notices for both optional files so users could add them offline later.

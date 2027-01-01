@@ -38,6 +38,8 @@ Point your implementation at a folder, use the time in `case.json` and compare i
 
 The packages contain only a signed manifest with an empty file list. They test authorization. Setup's own package checks need a real package from [release_package.py](../../windows/release_package.py).
 
+The [loopback rehearsal](../../docs/offline-features.md#rehearse-an-update-on-loopback) uses two real portable development builds. `prepare_update` returns the same decision and saved state as `check_update` plus the verified payload for an update. This lets a consumer check the archive contents and stage only the accepted downloads without fetching them again. Persist the returned trust state even after a refusal. A later installation must recheck authorization.
+
 ## Test
 
 ```sh

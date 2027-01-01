@@ -317,6 +317,17 @@ class KitTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         prepare.integrate(name, invalid)
 
+    def test_wasm_remap_is_idempotent_and_detects_upstream_changes(self):
+        clean = "def main():\n" + prepare.WASM_COMMAND + "\n    return cmd\n"
+        patched = prepare.integrate(prepare.WASM_BUILD, clean)
+        compile(patched, prepare.WASM_BUILD, "exec")
+        self.assertEqual(patched.replace("\n" + prepare.WASM_REMAP, ""), clean)
+        self.assertEqual(prepare.integrate(prepare.WASM_BUILD, patched), patched)
+        for text in ("", clean * 2, patched.replace("=/src", "=/edited"),
+                     clean + "\n" + prepare.WASM_REMAP, clean + "\n# --remap-path-prefix"):
+            with self.assertRaises(ValueError):
+                prepare.integrate(prepare.WASM_BUILD, text)
+
     def test_network_sandbox_is_a_windows_product_default(self):
         name = prepare.FIELD_TRIALS
         self.assertIn(name, prepare.CHROMIUM_FILES)

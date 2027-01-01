@@ -89,4 +89,17 @@ foreach ($choice in 'base', 'blocking', 'recall', 'both') {
 
 The test copies only the selected packages. It activates the selection on the earlier host, starts the newer one without installed files, restores files and returns to the earlier host. A pause must keep the feature off in both. It then resumes on the newer host, restarts and removes each registration. At every stage it checks the network sandbox, a denied location permission, regular filtering, private isolation and the DLLs loaded in the browser. It also checks that Recall stays out of recording and creates no index or key.
 
-On January 1, 2027 all four selections passed with test builds 17 and 18 of the same pinned engine. Build 17 predates pause support. The test uses a separate disposable copy of each runtime and switches between the copies while both are closed. It exercises profile compatibility only. It cannot authorize a downgrade, establish compatibility across engine versions or verify the Setup transaction.
+On January 1, 2027 all four selections passed from test build 17 to 18 and again from 17 to 19 of the same pinned engine. Build 17 predates pause support. The test uses a separate disposable copy of each runtime and switches between the copies while both are closed. It exercises profile compatibility only. It cannot authorize a downgrade, establish compatibility across engine versions or verify the Setup transaction.
+
+## Portable build 19
+
+The January 1 run on Windows 11 x64 used the [optimized runtime](optimized-build.md) after [remapping the local source path](notices.md#build-paths-in-the-optimized-browser). All four selections used the same 29 browser files, totaling 470,943,744 bytes on disk. The feature delivery tool read only the selected DLLs. The signed core included notices for both optional files so users could add them offline later.
+
+| Selection | Additional feature bytes read |
+| --- | ---: |
+| Core only | 0 |
+| Request blocking | 3,454,976 |
+| Recall | 6,105,600 |
+| Both | 9,560,576 |
+
+The [daily-use tests](daily-use-tests.md) passed all 83 automated cases. Separate checks covered crash recovery, absence of private tabs in restored sessions, network service restart with a denied permission, and feature installation, pause, resume and removal. These runs used synthetic pages and disposable profiles. They did not start Recall recording, use physical sign-in devices, install Setup or establish release readiness.

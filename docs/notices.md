@@ -51,11 +51,21 @@ Other scripts can call `write_notices(kit, destination)`. It raises `NoticeError
 - Recall’s SQLite source ID against the cached source
 - quoted crate files against the archives pinned by `Cargo.lock`, when Cargo still has those archives
 
-It also compares each engine file with the credits page and opens a point for any project without a notice. [engine_files.tsv](../windows/engine_files.tsv) records which projects are in which file. If the kit’s Chromium version differs from the recorded one, the release check says so. [Trace the new engine](#when-dependencies-change) before relying on the map.
+It also compares each engine file with the credits page and flags projects without a notice. Separate maps cover the [component preview](../windows/engine_files.tsv) and [optimized browser](../windows/engine_files_static.tsv). The optimized browser links more code into `chrome.dll`, including FFmpeg, OpenH264 and Dawn. A version mismatch appears in the release check. A matching version alone cannot establish that a later build contains the same projects. [Trace the new engine](#when-dependencies-change) before relying on the map.
 
-Most crates leave no name in a DLL, so these checks support the crate list without proving it. Run the command with the checkout and toolchain that built the kit. Reading the engine credits needs Python’s `brotli` module or a `brotli` command on `PATH`.
+Most crates leave no name in a DLL, so these checks support the crate list without proving it. Run the command with the checkout and toolchain that built the kit. Reading all the engine resources needs Python’s `brotli` module or a `brotli` command on `PATH`. The Python module avoids starting a separate process for each compressed entry.
+
+The [portable test builder](offline-features.md) generates one set of notices covering the core and all separately offered modules. It does this before any feature is selected. The inventory distinguishes files that can be added later from the files in the core. For a separate copy of these notices, pass `--portable` to `distribution_notices.py` with the complete input kit.
 
 The tests read `target/phase-build/work-secure/kit` when it exists. Set `WAYFINCH_NOTICE_KIT` to use another kit.
+
+## Build paths in the optimized browser
+
+The audit searches plain bytes and UTF-16LE for common Windows user directories and engine checkout paths. It checks each version 5 resource pack, including gzip and Brotli entries, and reports the file, resource number and encoding without copying the matched path. Aliases share one entry. A malformed table, a failed decode or a scan limit stops notice generation. The limits are 64 MiB for one decompressed entry and 256 MiB for a pack or its expanded contents. The search can miss other encodings, nested archives and different path shapes.
+
+On January 1, 2027 the [optimized build](optimized-build.md) supplied all 29 browser files byte for byte from its own output. The graph traced 26 files. The inventory accounts separately for the Wayfinch core and two Visual C++ runtime libraries. The ten packs held 22,629 raw, 923 Brotli and 155 gzip entries.
+
+The WebAssembly build in `prepare.py` remaps the local engine root to `/src` at compile time. This removed all 12 local checkout references in resource 32967. One other absolute path remained there. It also appeared in the prebuilt WebAssembly standard library from Chromium’s Rust toolchain. Keep it in the review along with that toolchain’s outstanding notices. Recheck a rebuilt toolchain before distributing anything. Never replace strings in a finished binary.
 
 ## How to read a report
 
@@ -118,10 +128,11 @@ Run the command again after changing `Cargo.lock`, features, the toolchain or [c
 
 A new crate version drops its entries in `UPSTREAM` and `EXTRA_TERMS`, so the gap opens again. Get the new version’s own license file before adding an entry back.
 
-After an engine upgrade, trace the files again while the build output still exists. The command only reads that output.
+After an engine upgrade, trace each build while its output still exists. The command reads the chosen build output and updates the corresponding map. For an optimized build it checks the runtime list and compares every staged file with its build output first. Use `--output` to inspect a new map separately.
 
 ```powershell
 python windows/engine_files.py target/release-kit/browser "$src\out\Component"
+python windows/engine_files.py target/portable-kit/browser "$src\out\WayfinchStatic"
 python -m unittest discover -s windows -p test_engine_files.py
 ```
 

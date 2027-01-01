@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import engine_files as engine
 
@@ -73,6 +74,33 @@ class TraceTests(unittest.TestCase):
     def test_other_log_formats_are_refused(self):
         with self.assertRaisesRegex(ValueError, "Unsupported"):
             engine.read_deps(b"# ninjadeps\n\3\0\0\0")
+
+    def test_version_uses_the_manifest_and_rejects_ambiguous_matches(self):
+        dll = self.browser / "chrome.dll"
+        self.put(dll, "examples 153.0.8001.0 153.0.8010.0 build 160.0.8195.60")
+        with self.assertRaisesRegex(ValueError, "manifest"):
+            engine.engine_version(self.browser)
+        self.put(self.browser / "160.1.104.0.manifest", "manifest")
+        self.assertEqual(engine.engine_version(self.browser), "160.0.8195.60")
+        self.put(dll, "160.0.8195.61 160.0.8195.60")
+        with self.assertRaisesRegex(ValueError, "Chromium version"):
+            engine.engine_version(self.browser)
+        self.put(self.browser / "161.1.2.3.manifest", "other")
+        with self.assertRaisesRegex(ValueError, "manifest"):
+            engine.engine_version(self.browser)
+
+    def test_static_trace_requires_matching_names_and_bytes(self):
+        outputs = [self.out / file.name for file in self.browser.iterdir()]
+        for path in outputs:
+            self.put(path, "x")
+        with patch.object(engine.static_runtime, "select", return_value=outputs):
+            engine.verify_static(self.browser, self.out)
+            self.put(self.browser / "app.dll", "y")
+            with self.assertRaisesRegex(ValueError, "app.dll"):
+                engine.verify_static(self.browser, self.out)
+            self.put(self.browser / "extra.exe", "x")
+            with self.assertRaisesRegex(ValueError, "runtime list"):
+                engine.verify_static(self.browser, self.out)
 
     def test_source_folders(self):
         for path, expected in (("third_party/a/b.c", "third_party/a"), ("a/third_party/b/third_party/c/d.c",

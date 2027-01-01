@@ -57,9 +57,24 @@ class ExplainTests(unittest.TestCase):
     def test_pak(self):
         old = pack({1: b"one", 2: b"two"}, [(7, 1)])
         self.assertEqual(engine.pak(old), {1: b"one", 2: b"two", 7: b"two"})
+        self.assertEqual(engine.pak(old, include_aliases=False), {1: b"one", 2: b"two"})
+        self.assertEqual(engine.pak(pack({})), {})
         kind, detail = engine.explain("a.pak", old, pack({1: b"ONE!", 2: b"two", 3: b"x"}, [(7, 1)]))
         self.assertEqual(kind, "content")
         self.assertEqual(detail, "resources changed [1] (1), added 1, removed 0")
+
+    def test_refuses_bad_offsets_and_aliases_even_in_unrequested_resources(self):
+        valid = pack({1: b"one", 2: b"two"})
+        invalid = [b"", valid[:12], valid[:-1], valid + b"x", pack({0: b"zero"}),
+                   pack({2: b"two", 1: b"one"}), pack({1: b"one"}, [(1, 0)]),
+                   pack({1: b"one"}, [(2, 1)]), pack({1: b"one"}, [(2, 0), (2, 0)])]
+        for offset, value in [(14, 29), (20, 29), (20, 37), (26, 37)]:
+            data = bytearray(valid)
+            struct.pack_into("<I", data, offset, value)
+            invalid.append(data)
+        for data in invalid:
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                engine.pak(data, include_aliases=False)
 
     def test_other_files(self):
         self.assertEqual(engine.explain("icudtl.dat", b"1", b"12"), ("content", "1->2 bytes"))

@@ -23,7 +23,9 @@ import packages
 from test_release_package import binary
 
 
-def notices(kit, folder):
+def notices(kit, folder, *, portable):
+    if not portable:
+        raise AssertionError("Expected notices for separate portable files")
     folder.mkdir()
     for name in ("wayfinch-license", "release-check", "base-notices", "recall-notices", "blocking-notices"):
         (folder / f"{name}.txt").write_text("Test " + name, encoding="ascii")
@@ -200,7 +202,7 @@ class PortableTests(unittest.TestCase):
     def test_preview_kit_cannot_silently_become_portable_or_vice_versa(self):
         kit = self.work / "kit"
         make_kit(kit)
-        notices(kit, self.work / "notices")
+        notices(kit, self.work / "notices", portable=True)
         with self.assertRaisesRegex(ValueError, "package_hashes"):
             delivery.pack._plan(kit, self.work / "notices")
         (kit / "browser/chrome.dll").write_bytes(binary(b"other host"))

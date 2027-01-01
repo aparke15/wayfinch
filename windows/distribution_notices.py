@@ -18,11 +18,15 @@ import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import textwrap
 import tomllib
+import zlib
 
+import engine
 import notices
 import packages
+import static_runtime
 
 NoticeError = notices.NoticeError
 ROOT = notices.ROOT
@@ -34,10 +38,14 @@ STATUS = "RELEASE STATUS: NOT CLEARED. This tool cannot clear a release."
 # own content is checked too, so a renumbered engine stops the run.
 CREDITS_RESOURCE = 27051
 CREDITS_TITLE = re.compile(rb'<span class="title">(.*?)</span>', re.S)
+MAX_RESOURCE = 64 * 1024 * 1024
+MAX_PACK = 256 * 1024 * 1024
 
-# Source folder names that only a build computer's absolute path would show.
+# Limit the scan to likely Windows user folders and engine source paths.
+# Require a drive letter, since the credits and UI contain https://.../src/ links.
+PATH_START = re.compile(rb":(?:[\\/]|\x00[\\/]\x00)")
 BUILD_PATH = re.compile(
-    rb":[\\/]+(?:Users[\\/]+[^\\/\x00-\x1f]{1,40}[\\/]|[\w.-]+[\\/]+(?:[\w.-]+[\\/]+){0,6}?src[\\/]+"
+    rb"(?<![a-z])[a-z]:[\\/]+(?:Users[\\/]+[^\\/\x00-\x1f]{1,128}[\\/]|(?:[\w. \x80-\xff-]+[\\/]+){0,7}src[\\/]+"
     rb"(?:base|brave|chrome|components|content|out|services|third_party|wayfinch)[\\/])", re.I)
 CRATE_PATH = re.compile(rb"(?:index\.crates\.io-[0-9a-f]+|/crates)[\\/]+([\w.+-]+)[\\/]")
 RUSTC_PATH = re.compile(rb"rustc[\\/]([0-9a-f]{40})")
@@ -46,6 +54,7 @@ SQLITE_ID = re.compile(rb"20\d\d-\d\d-\d\d \d\d:\d\d:\d\d [0-9a-f]{64}")
 # Which build target and third-party projects are behind each engine file. See
 # engine_files.py. Names match the entries in the engine credits.
 ENGINE_FILES = ROOT / "windows" / "engine_files.tsv"
+STATIC_ENGINE_FILES = ENGINE_FILES.with_name("engine_files_static.tsv")
 RUST_LIBRARY = "Rust standard library (engine toolchain)"
 # Projects in the engine files whose notice the credits page leaves out or cuts
 # short: (project, kit files, terms, texts in windows/licenses). Read against
@@ -146,49 +155,76 @@ def read_kit(kit):
     return libraries
 
 
-def pak_resource(data, wanted):
-    """Read one entry of a version 5 Chromium resource pack."""
+def pack_entries(data, *, aliases=False):
+    if len(data) > MAX_PACK:
+        raise NoticeError("The resource pack exceeds the scan limit")
     try:
-        version, _, count, _ = struct.unpack_from("<IB3xHH", data)
-        if version != 5:
-            raise NoticeError(f"resources.pak has unsupported version {version}")
-        for index in range(count):
-            number, start = struct.unpack_from("<HI", data, 12 + 6 * index)
-            if number == wanted:
-                end = struct.unpack_from("<HI", data, 18 + 6 * index)[1]
-                if not start <= end <= len(data):
-                    raise NoticeError("resources.pak is damaged")
-                return data[start:end]
-    except struct.error as exc:
-        raise NoticeError("resources.pak is damaged") from exc
-    raise NoticeError(f"resources.pak has no resource {wanted}. Check the engine's credits resource number.")
+        return engine.pak(data, include_aliases=aliases)
+    except ValueError as exc:
+        raise NoticeError(f"Cannot inspect resource pack ({exc})") from exc
 
 
-def unbrotli(data):
+def unbrotli(data, size):
     try:
         import brotli
     except ImportError:
         tool = shutil.which("brotli")
         if not tool:
-            raise NoticeError("Reading the engine credits needs Python's brotli module or a brotli command") from None
-        result = subprocess.run([tool, "-d", "-c"], input=data, capture_output=True)
-        if result.returncode:
-            raise NoticeError("The engine credits could not be decompressed") from None
-        return result.stdout
+            raise NoticeError("Reading the engine resources needs Python's brotli module or a brotli command") from None
+        # Limit stdout even on hosts with only the command-line decoder.
+        with tempfile.TemporaryFile() as source:
+            source.write(data)
+            source.seek(0)
+            with subprocess.Popen([tool, "-d", "-c"], stdin=source, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL) as process:
+                result = process.stdout.read(size + 1)
+                if len(result) > size:
+                    process.kill()
+                elif process.wait():
+                    raise NoticeError("The Brotli resource could not be decompressed") from None
+                return result
     try:
-        return brotli.decompress(data)
+        decoder = brotli.Decompressor()
+        result = bytearray()
+        for at in range(0, len(data), 1024):
+            result.extend(decoder.process(data[at:at + 1024]))
+            if len(result) > size:
+                raise NoticeError("The Brotli resource has the wrong length")
+        if not decoder.is_finished():
+            raise NoticeError("Truncated Brotli resource")
+        return bytes(result)
     except brotli.error as exc:
-        raise NoticeError("The engine credits could not be decompressed") from exc
+        raise NoticeError("The Brotli resource could not be decompressed") from exc
+
+
+def unpack_resource(data):
+    """Decode the two resource formats Chromium recognizes, once per entry."""
+    if data.startswith(b"\x1e\x9b"):  # Chromium marker and 48-bit length
+        size = int.from_bytes(data[2:8], "little")
+        if len(data) < 9 or size > MAX_RESOURCE:
+            raise NoticeError("Invalid Brotli resource length")
+        value = unbrotli(data[8:], size)
+        if len(value) != size:
+            raise NoticeError("The Brotli resource has the wrong length")
+        return "Brotli", value
+    if data.startswith(b"\x1f\x8b"):
+        decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        try:
+            value = decoder.decompress(data, MAX_RESOURCE + 1)
+        except zlib.error as exc:
+            raise NoticeError("The gzip resource could not be decompressed") from exc
+        if not decoder.eof or decoder.unused_data or len(value) > MAX_RESOURCE:
+            raise NoticeError("Invalid or oversized gzip resource")
+        return "gzip", value
+    return "raw", data
 
 
 def engine_credits(pak):
     """Return the credits page this browser shows, or None for the sample page."""
-    page = pak_resource(pak, CREDITS_RESOURCE)
-    if page[:2] == b"\x1e\x9b":  # Chromium's marker, then a 48-bit length
-        size = int.from_bytes(page[2:8], "little")
-        page = unbrotli(page[8:])
-        if len(page) != size:
-            raise NoticeError("The engine credits have the wrong length")
+    try:
+        _, page = unpack_resource(pack_entries(pak, aliases=True)[CREDITS_RESOURCE])
+    except KeyError as exc:
+        raise NoticeError(f"resources.pak has no resource {CREDITS_RESOURCE}. Check the credits resource number.") from exc
     if b"<title>Credits</title>" not in page:
         raise NoticeError("The expected resource is not the credits page. Check the engine's resource numbers.")
     return page if CREDITS_TITLE.search(page) else None
@@ -215,10 +251,42 @@ def has_signature(data):
         return None
 
 
+def has_build_path(data):
+    """Check narrow text and unaligned Windows wide strings without logging either."""
+    for match in PATH_START.finditer(data):
+        at = match.start()
+        if data[at + 1] == 0:
+            # Start on the same byte alignment as the colon. Include the
+            # character before the drive to distinguish a URL scheme.
+            start = at - 4 if at >= 4 else at % 2
+            window = data[start:at + 2048].decode("utf-16-le", errors="replace")
+            if BUILD_PATH.search(window.encode("utf-8")):
+                return True
+        elif at and BUILD_PATH.match(data, at - 1):
+            return True
+    return False
+
+
+def scan_pack(data, relative, found):
+    total = 0
+    try:
+        for key, entry in pack_entries(data).items():
+            kind, value = unpack_resource(entry)
+            total += len(value)
+            if total > MAX_PACK:
+                raise NoticeError("Expanded resources exceed the scan limit")
+            found["resources"][kind] += 1
+            if has_build_path(value) or (kind != "raw" and has_build_path(entry)):
+                found["paths"].append(f"{relative} (resource {key}, {kind})")
+    except NoticeError as exc:
+        raise NoticeError(f"{relative} could not be fully scanned. {exc}") from exc
+
+
 def scan_runtime(kit):
     """Collect facts about the shipped files without running any of them."""
     found = {"paths": [], "microsoft": [], "vulkan": [], "codecs": [], "ffmpeg": False, "ffmpeg_facts": [],
-             "engine": [], "names": [], "signed": None, "company": "", "files": 0}
+             "engine": [], "names": [], "signed": None, "company": "", "files": 0,
+             "resources": {"raw": 0, "Brotli": 0, "gzip": 0}}
     major = next((path.name.split(".")[0] for path in sorted((kit / "browser").glob("*.manifest"))), "")
     paths = [kit / notices.DLLS[name] for name in notices.DLLS if (kit / notices.DLLS[name]).is_file()]
     paths += [path for path in sorted((kit / "browser").rglob("*")) if path.is_file()]
@@ -227,9 +295,14 @@ def scan_runtime(kit):
         found["files"] += 1
         found["names"].append(relative)
         if not path.stat().st_size:
+            if path.suffix.lower() == ".pak":
+                raise NoticeError(f"{relative} is empty")
             continue
         with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
-            if BUILD_PATH.search(data):
+            if path.suffix.lower() == ".pak":
+                scan_pack(data, relative, found)
+                continue
+            if has_build_path(data):
                 found["paths"].append(relative)
             if path.suffix.lower() not in (".dll", ".exe"):
                 continue
@@ -446,7 +519,7 @@ def library_notice(report, data, manifests, tools, lock, commit, licenses, credi
 # Mapping the engine files
 
 def engine_record(path=ENGINE_FILES):
-    """Return the engine version and {file: (target, origins, projects)} from engine_files.tsv."""
+    """Return the engine version and {file: (target, origins, projects)} from one link layout."""
     first, _, *rows = required(path, "it maps the engine files").read_text(encoding="utf-8").splitlines()
     version = re.match(r"# Chromium ([\d.]+)\. ", first)
     if not version:
@@ -454,12 +527,28 @@ def engine_record(path=ENGINE_FILES):
     record = {}
     for row in rows:
         name, target, origins, projects = row.split("\t")
-        record[name] = target, origins, [item for item in projects.split("; ") if item]
+        if name in record:
+            raise NoticeError(f"Duplicate {name} in {path.name}")
+        record[name] = target, origins, [item for item in projects.split("; ") if item and item != "-"]
     return version[1], record
 
 
+def static_layout(names):
+    files = {name.removeprefix("browser/") for name in names if name.startswith("browser/")}
+    # The pinned component build also ships the common runtime files, but
+    # links base separately. Unknown extras still need their own inventory row.
+    return "base.dll" not in files and static_runtime.FILES <= files
+
+
 def extras_for(names):
-    return [item for item in ENGINE_EXTRAS if set(item[1]) & set(names)]
+    static = static_layout(names)
+    for project, files, terms, texts in ENGINE_EXTRAS:
+        # The optimized build links Dawn (including its RenderDoc API header)
+        # into chrome.dll. The component build ships it as a separate library.
+        if static and files == ("browser/dawn_native.dll",):
+            files = ("browser/chrome.dll",)
+        if set(files).intersection(names):
+            yield project, files, terms, texts
 
 
 def engine_notices(names, version):
@@ -478,7 +567,7 @@ def engine_notices(names, version):
 
 def map_files(names, titles, record):
     """Return ([(file, source, terms, notice)], [gap]) with one row for every kit file."""
-    extra = {(file, project) for project, files, _, _ in ENGINE_EXTRAS for file in files}
+    extra = {(file, project) for project, files, _, _ in extras_for(names) for file in files}
     rows, missing = [], {}
     for name in names:
         relative = name.removeprefix("browser/")
@@ -493,12 +582,15 @@ def map_files(names, titles, record):
             rows.append((name, f"Microsoft {source}, {place}", "Microsoft license terms", "OPEN: owner decision"))
             continue
         if relative not in record:
-            rows.append((name, "UNKNOWN", "UNKNOWN", "OPEN: not in engine_files.tsv"))
+            rows.append((name, "UNKNOWN", "UNKNOWN", "OPEN: not in the engine file map"))
             missing.setdefault("", []).append(relative)
             continue
         target, origins, projects = record[relative]
-        terms = [{"Brave": "Brave MPL-2.0", "Chromium": "Chromium BSD-3-Clause"}[item] for item in origins.split(", ") if item]
-        found = {"engine-credits.html"} if terms else set()
+        owners = {"Brave": "Brave MPL-2.0", "Chromium": "Chromium BSD-3-Clause", "Wayfinch": "Wayfinch MPL-2.0"}
+        terms = [owners[item] for item in origins.split(", ") if item]
+        found = {"engine-credits.html"} if "Brave" in origins or "Chromium" in origins else set()
+        if "Wayfinch" in origins:
+            found.add("wayfinch-license.txt")
         for project in projects:
             if (name, project) in extra:
                 found.add("engine-additions.txt")
@@ -526,7 +618,7 @@ def map_files(names, titles, record):
     return rows, gaps
 
 
-def file_inventory(rows, version, digests):
+def file_inventory(rows, version, digests, *, portable=False):
     lines = ["File inventory", STATUS, "",
              paragraph("Every file from the kit, with where it came from, its terms and where its notice is. Terms are "
                        "what each project declares. Projects are those whose source is compiled or packed into the "
@@ -536,12 +628,18 @@ def file_inventory(rows, version, digests):
         lines += [name, f"    SHA-256 {digests[name]}", paragraph(f"Source: {source}", "    "),
                   paragraph(f"Terms: {terms}", "    "), paragraph(f"Notice: {notice}", "    "), ""]
     lines += heading("Files added while packing")
-    lines += bullets([
-        "setup/WayfinchSetup.exe, and the copy beside the package: Wayfinch's own C# source in windows/setup and the "
-        "Wayfinch icon. MPL-2.0, in wayfinch-license.txt. It uses the .NET Framework that Windows supplies and "
-        "carries no other library.",
-        "catalog.json, manifest.json, manifest.sig and Start Here.txt: written by the Wayfinch build. MPL-2.0.",
-        "notices: this folder. Each file says where its texts come from."])
+    if portable:
+        added = [
+            "The portable core holds the browser, catalog and notices. Feature libraries listed under packages "
+            "are supplied separately. A staged copy can omit either or both.",
+            "Wayfinch generates the catalog, package manifest, signatures and offline repository metadata. MPL-2.0."]
+    else:
+        added = [
+            "setup/WayfinchSetup.exe, and the copy beside the package: Wayfinch's own C# source in windows/setup and the "
+            "Wayfinch icon. MPL-2.0, in wayfinch-license.txt. It uses the .NET Framework that Windows supplies and "
+            "carries no other library.",
+            "catalog.json, manifest.json, manifest.sig and Start Here.txt: written by the Wayfinch build. MPL-2.0."]
+    lines += bullets([*added, "notices: this folder. Each file says where its texts come from."])
     return "\n".join(lines) + "\n"
 
 
@@ -582,11 +680,15 @@ def release_check(libraries, gaps, credits, runtime, engine_gaps=()):
         microsoft = ["No Microsoft runtime was found. The Wayfinch libraries need VCRUNTIME140.dll and the "
                      "Universal C Runtime from somewhere."]
     sections.append(("Microsoft files", microsoft))
-    privacy = ["No build computer path was recognized. The search covers common path shapes in plain text only."]
+    privacy = ["No matching build computer path was recognized."]
     if runtime["paths"]:
-        privacy = ["These files contain an absolute path from a build computer, which can reveal an account or "
-                   "project name: " + ", ".join(runtime["paths"])
-                   + ". Rebuild with path remapping. Do not edit finished files."]
+        privacy = ["These files contain a possible build computer path, which can reveal an account or project name: "
+                   + ", ".join(runtime["paths"]) + ". Check the source and rebuild with path remapping. "
+                   "Do not edit finished files."]
+    if counts := runtime.get("resources"):
+        privacy.append("Checked common Windows user and engine checkout paths in narrow and UTF-16LE text. "
+                       f"Scanned {counts['raw']} raw, {counts['Brotli']} Brotli and {counts['gzip']} gzip resources "
+                       "in browser packs, counting aliases once. Other path shapes or encodings can be missed.")
     sections.append(("Private build details", privacy))
     identity = []
     if runtime["signed"] is not True:
@@ -597,8 +699,11 @@ def release_check(libraries, gaps, credits, runtime, engine_gaps=()):
                         "Review product naming and trademarks.")
     identity.append("Publish or offer the exact source for the MPL-covered files, including changes to Brave files, "
                     "and tell recipients where it is. This tool does not check that the source is available.")
-    identity.append("file-inventory.txt describes Setup from its source. Anything else added after this kit needs its "
-                    "own review.")
+    if runtime.get("portable"):
+        identity.append("The portable repository uses temporary test keys. It has no installer or publisher signature.")
+    else:
+        identity.append("file-inventory.txt describes Setup from its source. Anything else added after this kit needs its "
+                        "own review.")
     sections.append(("Distribution", identity))
     lines = ["Release check", STATUS, "",
              paragraph("These points were found automatically or recorded during source review. An empty section "
@@ -622,8 +727,13 @@ def overview(libraries, credits, runtime, tools, lock, names):
         "In the browser, open chrome://credits for the engine's list."
         + ("" if credits is not None else " This build shows only a sample page there."),
     ])
-    lines += heading("What these files describe") + [
-        f"Optional packages in this kit: {', '.join(optional) or 'none'}",
+    lines += heading("What these files describe")
+    if runtime.get("portable"):
+        lines += ["The notices cover all files offered by the portable test repository.",
+                  "Only the feature files you selected accompany the core."]
+    scope = "offered separately" if runtime.get("portable") else "in this kit"
+    lines += [
+        f"Optional packages {scope}: {', '.join(optional) or 'none'}",
         f"Chromium version found in chrome.dll: {', '.join(runtime['engine']) or 'not found'}",
         f"Engine credits: {len(CREDITS_TITLE.findall(credits)) if credits is not None else 0} entries",
         f"Kit files examined: {runtime['files']}",
@@ -635,7 +745,7 @@ def overview(libraries, credits, runtime, tools, lock, names):
     return "\n".join(lines) + "\n"
 
 
-def collect(kit):
+def collect(kit, *, portable=False):
     """Return every output file as {name: bytes} without writing anything."""
     libraries = read_kit(kit)
     lock_file = ROOT / "Cargo.lock"
@@ -652,11 +762,15 @@ def collect(kit):
     credits = engine_credits((kit / "browser" / "resources.pak").read_bytes())
     known = set(notices.identify(html.unescape(credits.decode("utf-8")).encode())) if credits else set()
     runtime = scan_runtime(kit)
+    runtime["portable"] = portable
 
-    version, record = engine_record()
     titles = {html.unescape(title.decode("utf-8")).strip() for title in CREDITS_TITLE.findall(credits or b"")}
     names = [name for name in runtime["names"] if name != notices.DLLS["base"]]
+    version, record = engine_record(STATIC_ENGINE_FILES if static_layout(names) else ENGINE_FILES)
     rows, engine_gaps = map_files(names, titles, record)
+    if "ffmpeg" in record.get("chrome.dll", (None, None, []))[2]:
+        engine_gaps.append("The optimized build links FFmpeg into chrome.dll. Review the exact configuration, "
+                           "source, relinking and codec requirements for this build.")
     if runtime["engine"] != [version]:
         engine_gaps.insert(0, f"The file map and added notices were made for Chromium {version}, and this kit has "
                               f"{', '.join(runtime['engine']) or 'an unknown version'}. Trace the new engine.")
@@ -689,7 +803,7 @@ def collect(kit):
                            "license fees only for the binaries it distributes itself (https://www.openh264.org/faq.html). "
                            "Include this H.264 encoder in the codec patent review.")
     digests = {name: packages.digest(kit / name) for name in names}
-    files["file-inventory.txt"] = file_inventory(rows, version, digests).encode("utf-8")
+    files["file-inventory.txt"] = file_inventory(rows, version, digests, portable=portable).encode("utf-8")
     files["engine-additions.txt"] = engine_notices(names, version).encode("utf-8")
     files["release-check.txt"] = release_check(libraries, gaps, credits, runtime, engine_gaps).encode("utf-8")
     files["readme.txt"] = overview(libraries, credits, runtime, tools, digest, about).encode("utf-8")
@@ -698,7 +812,7 @@ def collect(kit):
     return files
 
 
-def write_notices(kit: Path, destination: Path) -> None:
+def write_notices(kit: Path, destination: Path, *, portable=False) -> None:
     """Write flat .txt and .html notices for a kit into a new or empty directory."""
     kit, destination = Path(kit), Path(destination)
 
@@ -708,7 +822,7 @@ def write_notices(kit: Path, destination: Path) -> None:
             raise NoticeError(f"{destination.name} must be a new or empty directory")
 
     check()
-    files = collect(kit)
+    files = collect(kit, portable=portable)
     if not all(SAFE_NAME.fullmatch(name) for name in files):
         raise NoticeError("Unsafe output name")
     check()
@@ -722,9 +836,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kit", type=Path, help="Kit with catalog.json, wayfinch.dll, packages and browser")
     parser.add_argument("destination", type=Path, help="New or empty directory")
+    parser.add_argument("--portable", action="store_true", help="Describe the split test repository without Setup")
     args = parser.parse_args()
     try:
-        write_notices(args.kit, args.destination)
+        write_notices(args.kit, args.destination, portable=args.portable)
     except (NoticeError, OSError) as exc:
         sys.exit(f"distribution_notices: {exc}")
     sizes = {path.name: path.stat().st_size for path in args.destination.iterdir()}

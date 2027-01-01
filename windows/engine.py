@@ -231,17 +231,32 @@ class Image:
         return {name: normalized[raw:raw + raw_size] for name, _, _, raw_size, raw in self.sections}
 
 
-def pak(data):
-    """Resource ID to bytes, for version 5 data packs."""
-    number, _, resources, aliases = struct.unpack_from("<IIHH", data, 0)
-    if number != 5:
-        raise ValueError("unknown data pack version")
-    index = [struct.unpack_from("<HI", data, 12 + 6 * i) for i in range(resources + 1)]
-    result = {key: data[at:index[i + 1][1]] for i, (key, at) in enumerate(index[:-1])}
+def pak(data, *, include_aliases=True):
+    """Read a version 5 pack, checking the whole table even when skipping aliases."""
+    if len(data) < 12:
+        raise ValueError("truncated data pack")
+    number, encoding, resources, aliases = struct.unpack_from("<IB3xHH", data, 0)
+    if number != 5 or encoding > 2:
+        raise ValueError("unsupported data pack version or encoding")
     start = 12 + 6 * (resources + 1)
-    for at in range(start, start + 4 * aliases, 4):
+    payload = start + 4 * aliases
+    if payload > len(data):
+        raise ValueError("truncated data pack index")
+    index = [struct.unpack_from("<HI", data, 12 + 6 * i) for i in range(resources + 1)]
+    if index[0][1] != payload or index[-1] != (0, len(data)):
+        raise ValueError("invalid data pack boundaries")
+    for i, (key, at) in enumerate(index[:-1]):
+        if not key or (i and key <= index[i - 1][0]) or at > index[i + 1][1]:
+            raise ValueError("invalid data pack resource")
+    result = {key: data[at:index[i + 1][1]] for i, (key, at) in enumerate(index[:-1])}
+    last = 0
+    for at in range(start, payload, 4):
         key, position = struct.unpack_from("<HH", data, at)
-        result[key] = result[index[position][0]]
+        if position >= resources or key <= last or key in result:
+            raise ValueError("invalid data pack alias")
+        if include_aliases:
+            result[key] = result[index[position][0]]
+        last = key
     return result
 
 

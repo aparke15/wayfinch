@@ -37,6 +37,15 @@ LOCATION_VIEW = "chrome/browser/ui/views/location_bar/location_icon_view.cc"
 FIELD_TRIALS = "chrome/browser/chrome_browser_field_trials.cc"
 DOWNLOAD_MANAGER = "chrome/browser/download/chrome_download_manager_delegate.cc"
 CHROMIUM_FILES = {LOCATION_VIEW, BOOKMARK_BAR, FIELD_TRIALS, DOWNLOAD_MANAGER}
+WASM_BUILD = "build/rust/cargo_build_wasm.py"
+WASM_COMMAND = "    env, cmd = gn_run_rsp.read_response_file(args.response_file)"
+# The WebAssembly build uses its own Cargo invocation and vendored sources.
+# GN runs the action in src/out/<configuration>. Compute the prefix there so
+# the checked-out sources never need to contain the builder's absolute path.
+WASM_REMAP = """    if sys.platform == 'win32':  # Wayfinch
+        prefix = os.path.abspath('../..')
+        flags = json.dumps([f'--remap-path-prefix={prefix}=/src'])
+        cmd.extend(['--config', 'target.wasm32-unknown-unknown.rustflags=' + flags])"""
 LOCATION_BUILD = "chrome/browser/ui/views/location_bar/BUILD.gn"
 TAB_BUILD = "chrome/browser/ui/tabs/BUILD.gn"
 STYLE_BUILD = "chrome/browser/ui/views/tabs/common/BUILD.gn"
@@ -311,6 +320,13 @@ def upgrade_hook(source, hook, previous):
 
 
 def integrate(name, source):
+    if name == WASM_BUILD:
+        patched = f"{WASM_COMMAND}\n{WASM_REMAP}"
+        remaining = source.replace(patched, "")
+        if (source.count(WASM_COMMAND) != 1 or "wayfinch" in remaining.lower()
+                or "--remap-path-prefix" in remaining or "target.wasm32-unknown-unknown.rustflags" in remaining):
+            raise ValueError(f"Review upstream WebAssembly build in {name}")
+        return source if patched in source else source.replace(WASM_COMMAND, patched)
     if name in WINDOW_ALTERNATIVES:
         original, alternative = WINDOW_ALTERNATIVES[name]
         marker = "#if defined(_WIN32)  // Wayfinch"
@@ -472,7 +488,7 @@ def stage(destination):
 
 def prepare(src, check):
     changes = {}
-    for name in [*HOOKS, *WINDOW_ALTERNATIVES, *DEPS, UI_BUILD, *WINDOW_DEPS, SEARCH_PAGE]:
+    for name in [*HOOKS, *WINDOW_ALTERNATIVES, *DEPS, UI_BUILD, *WINDOW_DEPS, SEARCH_PAGE, WASM_BUILD]:
         path = (src if name in WINDOW_DEPS or name in CHROMIUM_FILES else src / "brave") / name
         original = path.read_text(encoding="utf-8")
         updated = integrate(name, original)

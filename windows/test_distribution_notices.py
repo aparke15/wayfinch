@@ -8,6 +8,7 @@ another kit. Without one, that class is skipped.
 
 import contextlib
 import copy
+import gzip
 import io
 import json
 import os
@@ -129,6 +130,28 @@ class CreditsTests(unittest.TestCase):
             with self.subTest(data=data[:16]), self.assertRaises(dist.NoticeError):
                 dist.engine_credits(data)
 
+    def test_gzip_credits_and_corrupt_or_oversized_streams(self):
+        zipped = gzip.compress(PAGE)
+        self.assertEqual(dist.engine_credits(pack(zipped)), PAGE)
+        for entry in (zipped[:-1], zipped + b"hidden", b"\x1f\x8bwrong", b"\x1e\x9b",
+                      b"\x1e\x9b" + (dist.MAX_RESOURCE + 1).to_bytes(6, "little") + b"x"):
+            with self.subTest(entry=entry[:8]), self.assertRaises(dist.NoticeError):
+                dist.unpack_resource(entry)
+        with patch.object(dist, "MAX_RESOURCE", len(PAGE) - 1), self.assertRaises(dist.NoticeError):
+            dist.unpack_resource(zipped)
+
+    def test_brotli_decoder_checks_stream_and_declared_length(self):
+        try:
+            import brotli
+        except ImportError:
+            self.skipTest("no Python brotli library")
+        header = b"\x1e\x9b" + len(PAGE).to_bytes(6, "little")
+        encoded = brotli.compress(PAGE)
+        self.assertEqual(dist.engine_credits(pack(header + encoded)), PAGE)
+        for value in (encoded[:-1], encoded + b"extra", brotli.compress(PAGE + b"x")):
+            with self.subTest(size=len(value)), self.assertRaises(dist.NoticeError):
+                dist.unpack_resource(header + value)
+
 
 class BinaryTests(Scratch):
     report = {"dll": "packages/recall.dll", "crates": [crate()]}
@@ -174,6 +197,44 @@ class BinaryTests(Scratch):
         text = dist.release_check({"base": b""}, {"base": []}, PAGE, found)
         self.assertIn("VkICD_mock_icd.dll", text)
         self.assertNotIn("somebody", text)
+
+    def test_windows_paths_in_binary_and_wide_text_are_distinct_from_urls(self):
+        for encoding in ("utf-8", "utf-16-le"):
+            for value in (r"F:\Users\someone\cache", r"D:\\work\\src\\brave\\ui", "c:/src/chrome/file.cc",
+                          "z:/a folder/\u00e9/src/out/Test", "file:///c:/Users/private/data"):
+                with self.subTest(value=value, encoding=encoding):
+                    self.assertTrue(dist.has_build_path(b"\0" + value.encode(encoding)))
+            for value in ("https://project/src/third_party/ipcz", "http://users/test/code", "/src/brave/ui",
+                          "C:/Windows/System32", "C:/Users", "C:/work/src/other", "C:/work/src/contentment/"):
+                with self.subTest(value=value, encoding=encoding):
+                    self.assertFalse(dist.has_build_path(b"\0" + value.encode(encoding)))
+
+    def test_resource_scan_finds_compressed_paths_without_reprinting_them(self):
+        kit = make_kit(self.root)
+        value = b"C:\\Users\\someone\\project"
+        (kit / "browser/font.pak").write_bytes(pack(gzip.compress(value), number=7))
+        header = b"\x1e\x9b" + len(value).to_bytes(6, "little")
+        (kit / "browser/content.pak").write_bytes(pack(header + b"data", number=8))
+        (kit / "browser/native.dll").write_bytes("D:/work/src/chrome/browser".encode("utf-16-le"))
+        with patch.object(dist, "unbrotli", return_value=value):
+            found = dist.scan_runtime(kit)
+        self.assertEqual(found["resources"], {"raw": 1, "gzip": 1, "Brotli": 1})
+        self.assertCountEqual(found["paths"], ["browser/content.pak (resource 8, Brotli)",
+                                               "browser/font.pak (resource 7, gzip)", "browser/native.dll"])
+        report = dist.release_check({"base": b""}, {"base": []}, PAGE, found)
+        self.assertIn("resource 7", report)
+        self.assertNotIn("someone", report)
+        self.assertNotIn("D:/work", report)
+
+    def test_incomplete_scans_do_not_generate_a_clean_report(self):
+        kit = make_kit(self.root)
+        for data in (b"", b"x", pack(PAGE)[:-1], pack(b"\x1f\x8btruncated")):
+            (kit / "browser/broken.pak").write_bytes(data)
+            with self.subTest(data=data[:10]), self.assertRaisesRegex(dist.NoticeError, "broken.pak"):
+                dist.scan_runtime(kit)
+        (kit / "browser/broken.pak").write_bytes(pack(gzip.compress(b"x" * 2000)))
+        with patch.object(dist, "MAX_PACK", 1000), self.assertRaisesRegex(dist.NoticeError, "scan limit"):
+            dist.scan_runtime(kit)
 
     def test_signature_data_is_detected_without_claiming_validity(self):
         data = bytearray(512)
@@ -282,6 +343,28 @@ class EngineTests(Scratch):
             for file in files:
                 self.assertIn(file.removeprefix("browser/"), record, project)
 
+    def test_optimized_map_accounts_for_static_links_and_keeps_component_map(self):
+        version, record = dist.engine_record(dist.STATIC_ENGINE_FILES)
+        self.assertEqual(version, dist.engine_record()[0])
+        runtime = set(dist.static_runtime.FILES)
+        self.assertEqual(runtime - set(record), {"wayfinch.dll", "vcruntime140.dll", "vcruntime140_1.dll"})
+        self.assertEqual(len([name for name in record if dist.static_runtime.MANIFEST.fullmatch(name)]), 1)
+        for name, (target, origins, projects) in record.items():
+            self.assertTrue(target and (origins or projects) or name in dist.MICROSOFT, name)
+            self.assertFalse(any(project.startswith("unnamed") for project in projects), name)
+        names = [f"browser/{name}" for name in runtime] + ["packages/blocking.dll"]
+        self.assertTrue(dist.static_layout(names))
+        self.assertFalse(dist.static_layout(names + ["browser/base.dll"]))
+        self.assertIn("Wayfinch", record["chrome.dll"][1])
+        self.assertTrue({"ffmpeg", "OpenH264", "Dawn"} <= set(record["chrome.dll"][2]))
+        self.assertNotIn("ffmpeg", dist.engine_record()[1]["chrome.dll"][2])
+        additions = dist.engine_notices(names, version)
+        self.assertIn("RenderDoc API header 1.40\n    In: browser/chrome.dll", additions)
+        self.assertNotIn("dawn_native.dll", additions)
+        rows, _ = dist.map_files(names, set(), record)
+        chrome = next(row for row in rows if row[0] == "browser/chrome.dll")
+        self.assertIn("wayfinch-license.txt", chrome[3])
+
     def test_unlisted_microsoft_files_stay_open(self):
         runtime = {"paths": [], "microsoft": [("ucrtbased.dll", "1", "0"), ("dbghelp.dll", "1", "0")], "vulkan": [],
                    "codecs": [], "ffmpeg": False, "engine": [], "signed": True, "company": "", "files": 1}
@@ -291,6 +374,21 @@ class EngineTests(Scratch):
 
 
 class OutputTests(Scratch):
+    def test_portable_notices_describe_selected_files_and_do_not_claim_setup(self):
+        runtime = {"paths": [], "microsoft": [], "vulkan": [], "codecs": [], "ffmpeg": False,
+                   "engine": [], "signed": False, "company": "", "files": 3, "portable": True}
+        libraries = {"base": b"base", "blocking": b"rules"}
+        overview = dist.overview(libraries, PAGE, runtime, {"rustc": "test"}, "lock", [])
+        self.assertIn("Optional packages offered separately: blocking", overview)
+        self.assertIn("Only the feature files you selected", overview)
+        review = dist.release_check(libraries, {name: [] for name in libraries}, PAGE, runtime)
+        self.assertIn("temporary test keys", review)
+        self.assertNotIn("Setup", review)
+        inventory = dist.file_inventory([], "1.2.3.4", {}, portable=True)
+        self.assertIn("portable core", inventory)
+        self.assertNotIn("Setup", inventory)
+        self.assertIn("WayfinchSetup.exe", dist.file_inventory([], "1.2.3.4", {}))
+
     def test_destination_must_be_new_or_empty(self):
         out = self.root / "out"
         with patch.object(dist, "collect", return_value={"readme.txt": b"text"}) as collect:

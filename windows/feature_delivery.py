@@ -188,7 +188,7 @@ def build(kit, output):
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         work = Path(temp)
         notices = work / "notices"
-        distribution_notices.write_notices(kit, notices)
+        distribution_notices.write_notices(kit, notices, portable=True)
         staged = work / "bundle"
         staged.mkdir()
         trust = _publish(kit, notices, staged, datetime.now(timezone.utc))

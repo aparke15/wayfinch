@@ -8,7 +8,7 @@ The [capture session](../browser/capture.cc) exists only while an approved recor
 
 1. **Choose a page.** The tab must be active in a focused normal window with a finished HTTP(S) load. Private windows, error pages, sandboxed documents and view source are refused. View source would show hidden form values as ordinary text.
 2. **Check the address.** The profile worker tests the committed URL against the sensitive and excluded lists before any script runs.
-3. **Wait.** The page needs five continuous seconds in the foreground. Switching away, navigating, locking the screen or two minutes without input starts the wait again.
+3. **Wait.** The page needs five continuous seconds in the foreground. Switching away, navigating, locking the screen, two minutes without input or a pause of more than two seconds between the host's one-second checks starts the wait again.
 4. **Check frames.** The password-only script runs in every subframe. An excluded HTTP(S) address, an unsupported frame, more than 32 subframes or an unknown result prevents the read.
 5. **Read and recheck.** The full script runs in the main document. The host then compares the document, address and frames again and consults the browser's password detection. It discards results that arrive more than three seconds after the check began.
 
@@ -48,4 +48,4 @@ The scan covers the document and open shadow roots, including hidden and disable
 node --test windows/recall/extract.test.mjs
 ```
 
-These tests use a stand-in DOM. The [browser test](../test-recall.mjs) covers form omission, view source, a masked field in a sandboxed frame and a password field added after recording. Its timed checks need an active, unlocked desktop. The [boundary tests](../../docs/recording-boundaries.md) run this script on real pages with editors, slots and shadow roots, and list one timing gap in the host.
+These tests use a stand-in DOM. The [browser test](../test-recall.mjs) covers form omission, view source, a masked field in a sandboxed frame and a password field added after recording. Its timed checks need an active, unlocked desktop. The [boundary tests](../../docs/recording-boundaries.md) run this script on real pages with editors, slots and shadow roots, and check the host's timing.

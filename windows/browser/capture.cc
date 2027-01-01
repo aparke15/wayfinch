@@ -28,6 +28,7 @@ namespace wayfinch {
 namespace {
 constexpr auto kMinimumTime = base::Seconds(5);
 constexpr auto kRecheck = base::Seconds(10);
+constexpr auto kMaximumGap = base::Seconds(2);
 constexpr size_t kMaxSubframes = 32;
 
 bool HasPassword(content::WebContents* contents) {
@@ -134,7 +135,22 @@ bool CaptureSession::Current() const {
          frame->GetLastCommittedURL() == current_.address;
 }
 
+bool CaptureSession::Paused() const {
+  // The one-second ticks are the only evidence that this process was running.
+  // TimeTicks keeps counting through sleep on Windows. An ordinary late tick
+  // on a busy PC stays below the limit, and a very late one only costs time.
+  return !last_tick_.is_null() &&
+         base::TimeTicks::Now() - last_tick_ > kMaximumGap;
+}
+
 void CaptureSession::Tick() {
+  // Nobody was watching the page during a pause, so start the wait again.
+  // This also cancels a read that was in flight, but not queued reports.
+  if (Paused()) {
+    Reset();
+  }
+  const auto now = base::TimeTicks::Now();
+  last_tick_ = now;
   auto* frame = ActiveFrame();
   if (!frame) {
     if (web_contents()) {
@@ -142,7 +158,6 @@ void CaptureSession::Tick() {
     }
     return;
   }
-  auto now = base::TimeTicks::Now();
   const auto& url = frame->GetLastCommittedURL();
   if (current_.document.AsRenderFrameHostIfValid() != frame ||
       current_.address != url) {
@@ -252,7 +267,8 @@ bool CaptureSession::CollectChildren(std::vector<Visit>& children) const {
 }
 
 bool CaptureSession::FramesUnchanged() const {
-  if (!Current() || base::TimeTicks::Now() > deadline_) {
+  // After a pause, a finished read can be delivered before the next tick.
+  if (!Current() || Paused() || base::TimeTicks::Now() > deadline_) {
     return false;
   }
   std::vector<Visit> now;

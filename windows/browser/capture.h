@@ -34,6 +34,7 @@ class CaptureSession final : public content::WebContentsObserver {
     GURL address;
   };
   void Tick();
+  bool Paused() const;
   void Reset();
   void DidStartNavigation(content::NavigationHandle* handle) override;
   void DidFinishNavigation(content::NavigationHandle* handle) override;
@@ -63,6 +64,7 @@ class CaptureSession final : public content::WebContentsObserver {
   std::vector<Visit> children_;
   std::vector<Visit> captured_;
   base::TimeTicks since_;
+  base::TimeTicks last_tick_;  // Reset() keeps it. It belongs to the timer.
   base::TimeTicks next_scan_;
   base::TimeTicks deadline_;
   bool pending_ = false;

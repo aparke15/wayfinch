@@ -12,11 +12,7 @@ const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest
 const json = file => JSON.parse(fs.readFileSync(file));
 const rules = '/banner.js$script';
 
-export async function checkTransition({
-  browser, settings, networkService, app, previousApp, kit, oldKit, userData, profile, selection, site,
-}) {
-  assert.ok(['base', ...names, 'both'].includes(selection));
-  const chosen = names.filter(id => selection === 'both' || selection === id);
+export function supplyBothHosts({previousApp, app, oldKit, kit}, chosen) {
   const hosts = [{dir: previousApp, source: oldKit}, {dir: app, source: kit}];
   for (const host of hosts) {
     host.pins = json(path.join(host.source, 'catalog.json'));
@@ -32,6 +28,15 @@ export async function checkTransition({
   for (const id of ['base', ...chosen]) {
     assert.notEqual(hosts[0].pins[id], hosts[1].pins[id], id + ' must differ between the two kits');
   }
+  return hosts;
+}
+
+export async function checkTransition({
+  browser, settings, networkService, app, previousApp, kit, oldKit, userData, profile, selection, site,
+}) {
+  assert.ok(['base', ...names, 'both'].includes(selection));
+  const chosen = names.filter(id => selection === 'both' || selection === id);
+  const hosts = supplyBothHosts({previousApp, app, oldKit, kit}, chosen);
 
   function files(host, present) {
     const folder = path.join(host.dir, 'wayfinch-modules');

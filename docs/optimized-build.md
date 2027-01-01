@@ -79,6 +79,8 @@ Each catalog run checks which features can be installed, restarts the browser, t
 
 The [rules check](request-blocking.md#editor-and-exception-check) uses two Features windows to exercise stale edits. It also tests saved exceptions, invalid lists and the privacy of the site picker.
 
+With both packages available, the [Shields check](request-blocking.md#wayfinch-and-shields-together) exercises the interaction between the two filters using synthetic rules. It records the default offline behavior separately from its controlled test of local lists.
+
 These checks do not cover Setup, channel coexistence, production signing, updater delivery, a clean machine without build tools, physical graphics hardware or active recording. The [release plan](windows-mvp-work.md) tracks those separately.
 
 ## Recorded run

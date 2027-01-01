@@ -11,10 +11,11 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {checkRedirects} from './test-redirects.mjs';
 import {checkBlocking} from './test-blocking.mjs';
+import {checkShields} from './test-shields.mjs';
 import {checkRuleEditor} from './test-rules.mjs';
 import {checkDelivery} from './test-delivery.mjs';
 import {checkPauses} from './test-pauses.mjs';
-import {checkTransition} from './test-transition.mjs';
+import {checkTransition, supplyBothHosts} from './test-transition.mjs';
 import {checkFeatureDetails} from './test-feature-details.mjs';
 import {checkHome} from './test-home.mjs';
 import {checkNetwork} from './test-network.mjs';
@@ -38,7 +39,7 @@ assert.ok(process.argv[2], 'Pass the path to the staged browser directory');
 const source = path.resolve(process.argv[2]);
 const activity = process.argv[3];
 const activities = ['active', 'idle', 'catalog', 'delivery', 'pauses', 'network', 'sandbox', 'permissions', 'identity',
-  'startup', 'recovery', 'transition', 'blocking', 'rules', 'integrity'];
+  'startup', 'recovery', 'transition', 'blocking', 'rules', 'shields', 'integrity'];
 assert.ok(!activity || activities.includes(activity), 'Expected one of ' + activities.join(', '));
 const kit = path.dirname(source);
 const target = path.join(root, 'target');
@@ -98,7 +99,7 @@ function browserModules(pid, {renderers = [], expectNoCore = false, executable =
 let launches = 0;
 async function browser(test, launch = false, data = userData, flags = [], probe = null,
     {interrupt = false, previous = false} = {}) {
-  if (previous) assert.equal(activity, 'transition');
+  if (previous) assert.ok(['transition', 'shields'].includes(activity));
   const executable = previous ? path.join(previousApp, 'wayfinch.exe') : exe;
   if (interrupt) {
     assert.equal(activity, 'recovery');
@@ -110,8 +111,10 @@ async function browser(test, launch = false, data = userData, flags = [], probe 
   const started = performance.now();
   const proc = spawn(executable, [
     '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1' +
-        (activity === 'blocking' ? ', EXCLUDE 127.0.0.2' : ''),
+    '--host-resolver-rules=' +
+        (activity === 'shields' ?
+          'MAP regular.test 127.0.0.1, MAP peer.test 127.0.0.1, MAP assets.test 127.0.0.2, ' : '') +
+        'MAP * ~NOTFOUND, EXCLUDE 127.0.0.1' + (activity === 'blocking' ? ', EXCLUDE 127.0.0.2' : ''),
     ...(probe ? probe.flags : ['--disable-background-networking', '--disable-sync',
       '--disable-component-update', '--no-proxy-server']),
     '--user-data-dir=' + data, '--remote-debugging-pipe',
@@ -738,6 +741,21 @@ async function run() {
   if (activity === 'blocking') {
     offer('blocking');
     return checkBlocking(browser, settings, userData);
+  }
+  if (activity === 'shields') {
+    assert.ok(process.argv.length <= 5, 'Optionally pass an earlier browser folder');
+    const both = ['blocking', 'recall'];
+    let upgrade;
+    if (process.argv[4]) {
+      const earlier = path.resolve(process.argv[4]);
+      copyRuntime(earlier, previousApp);
+      supplyBothHosts({previousApp, app, oldKit: path.dirname(earlier), kit}, both);
+      upgrade = () => execFileSync('python', [path.join(root, 'windows', 'packages.py'), '--kit', kit,
+        'install', app, ...both], {windowsHide: true});
+    } else {
+      both.forEach(offer);
+    }
+    return checkShields({browser, settings, userData, profile, upgrade});
   }
   if (activity === 'rules') {
     offer('blocking');

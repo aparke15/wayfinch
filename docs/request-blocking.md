@@ -2,7 +2,7 @@
 
 This settles what Wayfinch’s own request rules cover in the Windows MVP and how they relate to Brave Shields. The [shared examples](../core/tests/fixtures/request-blocking.json) turn it into test cases. [Rust tests](../core/tests/blocking_examples.rs) pin the parts the filter already decides.
 
-The Shields details come from reading the Brave Core 1.104.24 source. The [browser check](#browser-check) and [editor check](#editor-and-exception-check) cover Wayfinch’s own rules in the development build.
+The Shields details come from reading the Brave Core 1.104.24 source and [checking the two filters together](#wayfinch-and-shields-together). The [browser check](#browser-check) and [editor check](#editor-and-exception-check) cover Wayfinch’s own rules in the development build.
 
 ## Decisions
 
@@ -224,8 +224,33 @@ Page times run from navigation start through the load event. Process launch is o
 
 The request worker returns a decision and the source line from the same match. The local editor disables rule fusion to keep that position exact. Features displays the latest blocked request type and the corresponding line of the saved list across this profile’s regular tabs. The browser retains only one type and line number in memory. It clears them when the engine is replaced or stopped. Neither request addresses nor a browsing history are saved for this explanation.
 
+## Wayfinch and Shields together
+
+The [Shields check](../windows/test-shields.mjs) uses a disposable browser copy, profile and loopback sites. Supply both optional features. The first command exercises a restart. The second starts with an earlier build, then changes to the newer build with its matching feature files while both browsers are closed. Use builds with different core and feature hashes as in the [profile transition check](offline-features.md#use-a-profile-across-two-builds).
+
+```powershell
+node windows/test-browser.mjs target/newer/browser shields
+node windows/test-browser.mjs target/newer/browser shields target/earlier/browser
+```
+
+Each page requests four scripts. One is a control, one is blocked by both filters, and two are blocked by one filter and expressly allowed by the other. The test compares the requests received by the server with the scripts that actually executed. It also checks the matched Wayfinch rule for the shared block.
+
+| Test condition | Scripts that ran |
+| --- | --- |
+| Both filters active | Control only |
+| Wayfinch site exception, private window or Wayfinch removed | Control and the script blocked only by Wayfinch |
+| Shields disabled for this host | Control and the script blocked only by Shields |
+| Other host while Shields is disabled for the first host | Control only |
+| Both filters off | All four |
+
+These results passed on January 1, 2027 with portable build 19 and across builds 17 and 19. The Wayfinch exception persisted and could be undone. Recall was enabled without recording and created no index or key. The fixture sets the host’s Shields preference while the browser is closed. It does not exercise the toolbar switch.
+
+**Offline limitation.** The first launch keeps Brave’s default filter cache and disables background component updates. Wayfinch blocked its scripts. The script covered only by a Shields custom rule reached the server. With an empty profile and no catalog, the pinned engine’s `AdBlockComponentServiceManager` waits for the catalog before loading filter lists. Storing the custom rule alone did not activate it.
+
+The remaining launches use `--disable-features=AdblockDATCache` in the test process to load local rules directly. They require a working Shields block before testing exceptions. This flag is confined to the test. The shipping configuration, component delivery, normal cache and installed upgrade still need separate checks.
+
 ## Not verified
 
 - A separate check on the component build found speculation rules disabled by the browser preference. Chromium reported `PreloadingDisabled` for prerender and `PrefetchNotEligiblePreloadingDisabled` for speculation prefetch. Link prefetch still ran. No prerendered page was exercised.
 - Exact worker partitioning across subdomains and ports, WebTransport, WebRTC and less common resource types need separate checks.
-- The installed combination of Wayfinch and Shields, on and off, needs D4.
+- D4 still needs an installed build with updated protection data, normal Shields caching and controls, a real upgrade and site compatibility checks.

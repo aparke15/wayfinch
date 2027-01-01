@@ -35,7 +35,8 @@ ACTIONS = "browser/ui/views/brave_actions/brave_actions_container.cc"
 ARCHIVE_ICON = "browser/ui/views/page_action/wayback_machine_page_action_controller.cc"
 LOCATION_VIEW = "chrome/browser/ui/views/location_bar/location_icon_view.cc"
 FIELD_TRIALS = "chrome/browser/chrome_browser_field_trials.cc"
-CHROMIUM_FILES = {LOCATION_VIEW, BOOKMARK_BAR, FIELD_TRIALS}
+DOWNLOAD_MANAGER = "chrome/browser/download/chrome_download_manager_delegate.cc"
+CHROMIUM_FILES = {LOCATION_VIEW, BOOKMARK_BAR, FIELD_TRIALS, DOWNLOAD_MANAGER}
 LOCATION_BUILD = "chrome/browser/ui/views/location_bar/BUILD.gn"
 TAB_BUILD = "chrome/browser/ui/tabs/BUILD.gn"
 STYLE_BUILD = "chrome/browser/ui/views/tabs/common/BUILD.gn"
@@ -117,6 +118,17 @@ WINDOW_ALTERNATIVES = {
         "      color_provider.GetColor(kColorOmniboxActionIcon));"),
 }
 HOOKS = {
+    DOWNLOAD_MANAGER: [
+        ("    switch (result) {\n"
+         "      case safe_browsing::DownloadCheckResult::UNKNOWN:",
+         "        // Wayfinch keeps the local file warning when the service has no\n"
+         "        // verdict. The target determiner already handled trusted gestures.\n"
+         "        if (DownloadItemModel(item).GetDangerLevel() !=\n"
+         "            DownloadFileType::NOT_DANGEROUS) {\n"
+         "          danger_type = download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;\n"
+         "        }\n"
+         "        break;"),
+    ],
     FIELD_TRIALS: [
         ('#include "chrome/browser/chrome_browser_field_trials.h"',
          '// For the Wayfinch network sandbox default.\n'
@@ -477,7 +489,7 @@ def prepare(src, check):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(data, encoding="utf-8", newline="\n")
     count = len(DEPS) + 1 + len(WINDOW_DEPS)
-    print(f"Validated profile, WebUI, toolbar, tabs, address, menu, product, default browser and clean exit backup hooks and {count} dependency lists. "
+    print(f"Validated profile, WebUI, toolbar, tabs, address, menu, product, downloads, default browser and clean exit backup hooks and {count} dependency lists. "
           f"{len(changes)} file(s) {'would change' if check else 'changed'}.")
 
 

@@ -205,6 +205,24 @@ class KitTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         prepare.integrate(path, invalid)
 
+    def test_unknown_download_keeps_local_danger_without_changing_safe_results(self):
+        name = prepare.DOWNLOAD_MANAGER
+        self.assertIn(name, prepare.CHROMIUM_FILES)
+        (anchor, hook), = prepare.HOOKS[name]
+        rest = ("\n#if BUILDFLAG(IS_ANDROID)\n        check_apk();\n#endif\n"
+                "      case safe_browsing::DownloadCheckResult::SAFE:\n        handle_safe();")
+        clean = anchor + rest
+        patched = prepare.integrate(name, clean)
+        self.assertEqual(prepare.integrate(name, patched), patched)
+        self.assertEqual(patched, anchor + "\n#if defined(_WIN32)\n" + hook + "\n#endif" + rest)
+        self.assertIn("DownloadItemModel(item).GetDangerLevel() !=", hook)
+        self.assertIn("DownloadFileType::NOT_DANGEROUS", hook)
+        self.assertIn("DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE", hook)
+        self.assertTrue(hook.endswith("break;"))
+        for invalid in (clean + clean, clean.replace("UNKNOWN", "SAFE"), patched.replace("break;", "")):
+            with self.assertRaises(ValueError):
+                prepare.integrate(name, invalid)
+
     def test_advanced_search_observes_only_built_features(self):
         path, pref = prepare.SEARCH_PAGE, prepare.DISCOVERY_PREF
         source = "    this.mirrorPrefs({\n" + pref + "\n    })"

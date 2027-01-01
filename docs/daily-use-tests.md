@@ -4,7 +4,7 @@ This pack checks the everyday things a browser has to get right: bookmarks, tabs
 
 Everything comes from a [local site](../windows/daily-use/site.mjs) with fictional accounts and files. The two video clips are an FFmpeg test pattern and tone made for this pack. The site listens only on `127.0.0.1` and needs no internet connection.
 
-[Run the pack](#run-the-pack) · [Automated cases](#automated-cases) · [Manual cases](#manual-cases) · [Hardware](#cases-that-need-hardware) · [First run](#first-run)
+[Run the pack](#run-the-pack) · [Automated cases](#automated-cases) · [Manual cases](#manual-cases) · [Hardware](#cases-that-need-hardware) · [Optimized build](#optimized-build) · [First run](#first-run)
 
 ## Run the pack
 
@@ -154,6 +154,15 @@ This leaves the browser's real camera, microphone, speakers and printers availab
 | PRINT-H1 | A dedicated test printer | Print the two sheets, one double-sided. Cancel another job and turn the printer off for a third. | Paper matches the preview. The failure is reported. |
 
 Passkeys from these cases stay on the device. Delete them in Windows settings or with the key's own tool.
+
+## Optimized build
+
+On January 1, 2027 the [x64 build](optimized-build.md) passed **83 of 83 automated runs** on a Windows 11 development PC with three jobs. The executable SHA-256 was `151c5afd82c96d5c792005a7ebeecfe392ad437d72ba1dd3f23a3481a978e7cf` and the engine DLL SHA-256 was `7ff6c8664b68d583f1c1d753e0eb54cec4bc1938fceafdb57530431ac1507e57`. The first run before these changes passed 80.
+
+- **DOWN-7.** An unknown result from the download service previously fell through to the safe result. On Windows the [download hook](../windows/prepare.py) now keeps the local warning if the target determiner still considers the file risky. The determiner already accounts for user gestures and prior visits. The harmless script from the new fixture site was held for review in regular and private windows. Ordinary downloads still completed. The test never opens the file.
+- **COOKIE-2.** Restart could finish while the one-second cookie was still valid. The test now waits for that cookie to expire before checking exactly which cookies and site data survived. COOKIE-1 also checks that the short-lived cookie was present in the first place.
+
+Both cases and COOKIE-1 also passed with one job in each window type. A repeat with four jobs passed all 83 runs. Neither full run stalled on shutdown. Muted video moved after 0.1 seconds in both windows in the three-job run. Widevine remained unavailable. These results cover headless windows on one machine. The visible warning and discard action in DOWN-M5, connected protection service, clean installations and physical devices still need separate tests.
 
 ## First run
 

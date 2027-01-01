@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Cookies, site data and sign-in with the synthetic accounts.
 import assert from 'node:assert/strict';
-import {setTimeout as delay} from 'node:timers/promises';
 import {accounts} from '../fixtures.mjs';
 
 const [mara, theo] = accounts;
@@ -24,14 +23,21 @@ async function fill(page, {email, password}) {
 
 const account = page => page.arrive('!!window.signedIn').then(() => page.js('signedIn'));
 
+// A fast restart can take less than the one-second lifetime of "brief".
+// Wait for its actual expiry without overlooking unexpected session cookies.
+async function waitForExpiry(context, page) {
+  await context.until(async () => !await page.js('document.cookie.split("; ").some(c => c.startsWith("brief="))'),
+      'The one-second cookie did not expire');
+}
+
 export const accountCases = [
   {
     id: 'COOKIE-1', title: 'Cookies follow their rules within one site and when arriving from another',
     async run({launch, site}) {
       await launch(async context => {
         const page = await context.page(site.garden + '/cookies.html');
-        await press(context, page, '#set', /Saved/);
-        await delay(1200); // One cookie lasts a second.
+        assert.match(await press(context, page, '#set', /Saved/), /\bbrief\b/);
+        await waitForExpiry(context, page);
         assert.equal(await press(context, page, '#read', /Sent/), 'Sent to the server: hidden, kept, none, strict, visit');
         assert.ok(!(await page.js('document.cookie')).includes('hidden'), 'Scripts must not read an HttpOnly cookie');
         const market = await context.page(site.market + '/popups.html');
@@ -48,7 +54,7 @@ export const accountCases = [
     async run({launch, site, mode}) {
       await launch(async context => {
         const page = await context.page(site.garden + '/cookies.html');
-        await press(context, page, '#set', /Saved/);
+        assert.match(await press(context, page, '#set', /Saved/), /\bkept\b.*\bvisit\b/);
         await press(context, page, '#store', /Saved|Error/);
         assert.equal(await press(context, page, '#stored', /Database/), 'Local storage: saved\nDatabase: saved');
         if (mode === 'private') {
@@ -60,6 +66,7 @@ export const accountCases = [
       await launch(async context => {
         const page = await context.page(site.garden + '/cookies.html');
         const regular = mode === 'regular';
+        if (regular) await waitForExpiry(context, page);
         assert.equal(await press(context, page, '#read', /Sent/), 'Sent to the server: ' + (regular ? 'kept' : 'none'));
         assert.equal(await press(context, page, '#stored', /Database/), regular
             ? 'Local storage: saved\nDatabase: saved' : 'Local storage: empty\nDatabase: empty');

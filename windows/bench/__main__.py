@@ -219,7 +219,7 @@ def rounded(sample):
 
 def save(path, result):
     temporary = path.with_suffix(".new")
-    temporary.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    temporary.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
     temporary.replace(path)
 
 

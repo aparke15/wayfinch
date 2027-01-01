@@ -105,7 +105,7 @@ fn wayfinch_and_shields_can_each_stop_a_request() {
     }
 }
 
-/// The editor's accept and refuse verdicts are a contract for the rule UI. The
+/// These are the engine's raw decisions, independent of editor validation. The
 /// engine drops most refused rules in silence, and applies a few, so pin what
 /// each line does today.
 #[test]
@@ -129,6 +129,88 @@ fn each_rule_has_its_documented_effect() {
             other => panic!("{other} in {case}"),
         }
     }
+}
+
+#[test]
+fn editor_checks_every_shared_example_including_dropped_options() {
+    for case in cases(&examples(), "rules") {
+        let review = wayfinch_core::blocking::review(text(&case, "rule")).unwrap();
+        let verdict = text(&case, "verdict");
+        assert_eq!(review.accepted, usize::from(verdict == "accept"), "{case}");
+        assert_eq!(review.errors, usize::from(verdict == "refuse"), "{case}");
+        let reason = case["reason"].as_str().or(case["hint"].as_str());
+        assert_eq!(
+            review.issues.first().map(|issue| issue.code),
+            reason,
+            "{case}"
+        );
+        assert_eq!(
+            review.hints,
+            usize::from(case.get("hint").is_some()),
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn legacy_lists_keep_good_lines_and_exact_line_numbers_without_persisting_a_request() {
+    let rules = "! header\r\n||bad.example^$redirect=noopjs\r\n\r\n  ||ads.example^$script  \r\n@@/ok.js$script";
+    let review = wayfinch_core::blocking::review(rules).unwrap();
+    assert_eq!((review.errors, review.accepted), (1, 2));
+    assert_eq!(review.issues[0].line, 2);
+    assert!(review.compile(false).is_none());
+    let mut blocker = wayfinch_core::blocking::review(rules)
+        .unwrap()
+        .compile(true)
+        .unwrap();
+    let top = "https://site.example/";
+    let decide = |blocker: &Blocker, url: &str| blocker.decide(url, top, "script", "GET").unwrap();
+    assert_eq!(
+        decide(&blocker, "https://bad.example/a.js").decision,
+        Decision::Allow
+    );
+    let blocked = decide(&blocker, "https://ads.example/secret.js");
+    assert_eq!((blocked.decision, blocked.line), (Decision::Block, Some(4)));
+    let allowed = decide(&blocker, "https://ads.example/ok.js");
+    assert_eq!((allowed.decision, allowed.line), (Decision::Allow, Some(5)));
+    blocker.set_exception(top, true).unwrap();
+    let exception = decide(&blocker, "https://ads.example/secret.js");
+    assert_eq!(
+        (exception.decision, exception.line),
+        (Decision::SiteException, None)
+    );
+}
+
+#[test]
+fn bounded_review_cannot_hide_a_refusal_behind_hints() {
+    use wayfinch_core::blocking::review;
+    for input in [
+        "",
+        "! header\n# more",
+        "||",
+        "@@||",
+        "/.*/",
+        "|||",
+        "||ads.example^$method=get|delete",
+        "||ads.example^$domain=example.org|/regex/",
+        "$all",
+        "||x^$script=value",
+        "||ads.example^$script,~script",
+    ] {
+        assert!(review(input).unwrap().compile(false).is_none(), "{input}");
+    }
+    assert!(review(&"x".repeat(128 * 1024 + 1)).is_none());
+    assert!(review("aa\0bb").is_none());
+    let many = review(&("example.org\n".repeat(100) + "/bad(/\n")).unwrap();
+    assert_eq!((many.hints, many.errors), (100, 1));
+    assert!(many.issues.len() <= 12);
+    assert_eq!(
+        (many.issues[0].line, many.issues[0].code),
+        (101, "invalid-regex")
+    );
+    let json = serde_json::to_string(&many).unwrap();
+    assert!(!json.contains("example.org"));
+    assert!(!json.contains("bad("));
 }
 
 /// The engine skips a line it cannot use and keeps the rest. A list with only

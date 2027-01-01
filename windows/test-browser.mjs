@@ -11,6 +11,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {checkRedirects} from './test-redirects.mjs';
 import {checkBlocking} from './test-blocking.mjs';
+import {checkRuleEditor} from './test-rules.mjs';
 import {checkFeatureDetails} from './test-feature-details.mjs';
 import {checkHome} from './test-home.mjs';
 import {checkNetwork} from './test-network.mjs';
@@ -33,7 +34,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 assert.ok(process.argv[2], 'Pass the path to the staged browser directory');
 const source = path.resolve(process.argv[2]);
 const activity = process.argv[3];
-const activities = ['active', 'idle', 'catalog', 'network', 'sandbox', 'identity', 'blocking', 'integrity'];
+const activities = ['active', 'idle', 'catalog', 'network', 'sandbox', 'identity', 'blocking', 'rules', 'integrity'];
 assert.ok(!activity || activities.includes(activity), 'Expected one of ' + activities.join(', '));
 const kit = path.dirname(source);
 const target = path.join(root, 'target');
@@ -669,6 +670,10 @@ async function run() {
     offer('blocking');
     return checkBlocking(browser, settings, userData);
   }
+  if (activity === 'rules') {
+    offer('blocking');
+    return checkRuleEditor(browser, settings, profile);
+  }
   if (activity === 'catalog') return checkCatalog();
   if (activity === 'integrity') return checkCoreIntegrity();
   if (activity === 'identity') return checkDistributionIdentity(browser, app, path.join(temp, 'identity-profile'));
@@ -733,7 +738,7 @@ async function run() {
   await browser(async (open, send, loaded) => {
     const ui = await settings(open);
     assert.equal(await ui.js('document.querySelectorAll(".install").length'), 2);
-    await ui.js('chrome.send("wayfinchChange", ["blocking", 0, ""])');
+    await ui.js('chrome.send("wayfinchChange", ["blocking", 0, "", revision])');
     await ui.wait('!message.hidden');
     assert.ok(!fs.existsSync(path.join(profile, 'modules.json')));
     await checkRequest(open, false);

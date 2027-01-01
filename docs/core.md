@@ -46,7 +46,9 @@ Windows reports have no parent visit, and the host does not archive closed tabs.
 
 ## Network filtering
 
-Compile the host-supplied list once on a worker. Install the completed blocker before admitting requests that should be covered. Pass the committed top-level URL along with request URL, type and method. Exceptions are in memory and bound to an exact top-level origin including scheme and port. An input error is a separate result. The host decides how to handle it. This code consumes network rules only. The [Windows request hook](../windows/browser/filter.cc) checks the initial address of eligible HTTP(S) subresource and subframe requests and each redirect they follow. Coverage of the remaining request types, list distribution, persistent exceptions and an Apple content-rule compiler remain open.
+Compile the host-supplied list once on a worker. Install the completed blocker before admitting requests that should be covered. Pass the committed top-level URL along with request URL, type and method. The [Windows request hook](../windows/browser/filter.cc) checks eligible HTTP(S) subresources, subframes and each redirect they follow. The [profile worker](../windows/browser/rules.cc) persists exact origin exceptions, including the scheme and port, and restores them before the first check.
+
+The [local editor](../core/src/blocking/editor.rs) adds validation to the raw network parser. `wayfinch_block_prepare` can check a draft without creating an engine. It returns an owned report and can optionally fill an empty handle slot. Check both outputs. Only pass `restore = 1` for a saved list. `wayfinch_block_decide` distinguishes a normal allow, a block, a site exception and an input error in one call. The rule position is one-based, with zero for no position. The older `wayfinch_block_check` still reports a site exception as an allow.
 
 ## Native callers
 

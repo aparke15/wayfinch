@@ -57,6 +57,8 @@ source_set("browser") {
     "profile.cc",
     "profile.h",
     "resources.h",
+    "rules.cc",
+    "rules.h",
     "search_settings.cc",
     "search_settings.h",
     "settings.cc",

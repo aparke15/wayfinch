@@ -2,7 +2,7 @@
 
 This settles what Wayfinch’s own request rules cover in the Windows MVP and how they relate to Brave Shields. The [shared examples](../core/tests/fixtures/request-blocking.json) turn it into test cases. [Rust tests](../core/tests/blocking_examples.rs) pin the parts the filter already decides.
 
-**Status.** Sections marked *Exists* describe the code today. Sections marked *To build* are decisions for later work. The Shields details come from reading the Brave Core 1.104.24 source. The [browser check](#browser-check) covers Wayfinch’s own rules.
+The Shields details come from reading the Brave Core 1.104.24 source. The [browser check](#browser-check) and [editor check](#editor-and-exception-check) cover Wayfinch’s own rules in the development build.
 
 ## Decisions
 
@@ -11,7 +11,7 @@ This settles what Wayfinch’s own request rules cover in the Windows MVP and ho
 3. **A Wayfinch site exception switches off Wayfinch rules only.** If Shields blocks the request, it stays blocked. Likewise, turning Shields off for a site leaves Wayfinch rules on.
 4. **Rules cover regular windows only.** Private and guest windows get no Wayfinch rules or exceptions. Shields follows its own settings there.
 5. **A site exception covers one exact top-level origin**, meaning the scheme, host and port together. It overrides every Wayfinch rule, including `$important`.
-6. **A rule list with a line we can’t honor doesn’t turn on.** The editor points to the line and the saved list stays as it was. *Recommended. Awaiting the owner’s decision.*
+6. **A rejected line stops the new list from taking effect.** The editor points to the line and the saved list stays as it was. This development default still needs owner review for release.
 7. **If a check fails, the request goes ahead.** If the feature can’t start, Features says so. A list that is still loading makes requests wait.
 
 Remote subscriptions, cosmetic filtering, scriptlets, replacement resources, and changes to addresses or headers are outside the MVP.
@@ -116,22 +116,22 @@ For the MVP, use the origin supplied and don’t guess a better one. An exceptio
 | The rule engine is slow | Only requests waiting for a verdict are delayed. Recall work uses a separate worker | *Exists* |
 | One check returns an error | That request goes ahead and Shields still checks it | *Exists* |
 | The package is missing or altered | No rules apply. Features shows “Could not start” | *Exists* |
-| The saved list can’t be read | No rules apply and Features shows an error. Never replace the file with an empty list | *Error exists. Repair to build* |
-| Saved exceptions can’t be read | Rules apply without exceptions and Features shows an error. Never overwrite the file | *To build* |
+| The saved list can’t be read | No rules apply and Features shows an error. Keep the file intact | *Exists* |
+| Saved exceptions can’t be read | Rules apply without exceptions and Features shows an error. Keep the file intact | *Exists* |
 
 ## Rule errors
 
-*Exists.* The engine skips any line it can’t use and says nothing. A list made only of such lines still turns on and blocks nothing. Turning on is refused for an empty list, one over 128 KiB, or one that isn’t valid UTF-8 text without NUL characters.
+The raw engine silently skips some invalid lines. The [editor validator](../core/src/blocking/editor.rs) runs before turning on or saving and uses the same parser as the engine. A list needs at least one accepted network rule and at most 128 KiB of valid UTF-8 text without NUL characters.
 
-*To build in D3.* Sort each line into one of three groups before turning on:
+**Check rules** loads the verified optional library for this call, then releases it. It leaves the saved files and the active engine alone. The report counts every line and shows up to twelve issues, with errors first.
 
 - **Accept.** The line is a network rule that can affect a checked request.
 - **Ignore.** The line is blank, a comment starting with `!` or `# `, or an `[Adblock …]` header.
 - **Refuse.** Anything else. Give the line number and a reason in plain words.
 
-One refused line stops the whole list from turning on, so “on” always means that every rule shown is working. Nothing is saved, and the previous list and state stay as they were.
+One refused line stops the new list. While editing a running list, the previous engine stays in use until its replacement has compiled and the save has succeeded. Syntax checks cannot guarantee that a pattern will match a particular request.
 
-An engine update might refuse a line that used to work. In that case, start with the lines that are still accepted and show which one needs attention. Don’t turn off protection the person already has.
+On restart a previously saved list may contain lines the editor now refuses. The browser uses the accepted lines, preserves the original file and line numbers, and shows what to repair. If no line is usable it stays inactive. A malformed file must be recovered outside the editor.
 
 | Rule | Verdict | Why |
 | --- | --- | --- |
@@ -148,14 +148,14 @@ An engine update might refuse a line that used to work. In that case, start with
 | `site.example##.ad` | Refuse | Hides page content, which the MVP doesn’t do |
 | `\|\|ads.example^$document` | Refuse | Opening a page isn’t checked |
 | `\|\|ads.example^$websocket` | Refuse | WebSockets aren’t checked |
-| `\|\|ads.example^$redirect=noopjs` | Refuse | We have no replacement. **The engine blocks the request today** |
-| `\|\|` | Refuse | **The engine blocks everything today** |
+| `\|\|ads.example^$redirect=noopjs` | Refuse | We have no replacement. Without validation the raw engine blocks this request |
+| `\|\|` | Refuse | Without validation the raw engine blocks everything |
 
 The [examples file](../core/tests/fixtures/request-blocking.json) has the rest, each with a reason code. Refuse a rule when no checked type is left. `$all` is fine, because it still covers scripts, images and other checked types.
 
 ## Site exceptions
 
-*Exists in the Rust and C interfaces.* The Windows browser doesn’t call them yet, so the only exception a person can make today is an allow rule in the list.
+**Choose an open site** offers the origins of ordinary web tabs in the current regular profile. An allow rule in the list has a different effect because an `$important` block can still win over that rule.
 
 | Exception for `https://site.example` | Result |
 | --- | --- |
@@ -168,13 +168,9 @@ The [examples file](../core/tests/fixtures/request-blocking.json) has the rest, 
 
 Shields settings cover a host on every scheme and port. A Wayfinch exception is narrower, so the two controls can differ on the same site. Show the full origin.
 
-*To build in D3:*
+The [Features handler](../windows/browser/page.cc) offers temporary IDs tied to committed documents. It requires a new action in the visible Features page, checks the document again and derives its origin in the browser. A closed tab or a different document cannot authorize a change. The picker clears when hidden. It never offers a private tab or a tab from a different profile.
 
-- Add an exception only from a trusted browser control, using the origin the browser has committed for the tab. A web page can’t ask for one.
-- Save exceptions per regular profile, separately from the rules. Keep them across restarts, turning blocking off and removing the feature, as the rule list is today.
-- Apply a change from the next check without recompiling the list. Say that a reload is needed to see it.
-- List every exception with a way to undo it, including while blocking is off.
-- Offer nothing in private windows, and don’t show regular exceptions there.
+The [profile worker](../windows/browser/rules.cc) keeps `blocking.txt` and `blocking-exceptions.json` separately in the profile’s Wayfinch directory. The second file holds a JSON array of unique canonical origins up to 128 KiB in total. Both files are plain text and survive turning the feature off and removing it. Removing an exception works while blocking is off. Changes queue ahead of subsequent checks without recompiling the list. Reload a page to retry a blocked request.
 
 ## Shared examples
 
@@ -185,7 +181,7 @@ The [JSON file](../core/tests/fixtures/request-blocking.json) uses only reserved
 | `requests` | One request, rules, exceptions and the exact verdict | Rust tests, D2, D3 |
 | `redirects` | A chain with a verdict for each address | Rust tests, D2 |
 | `shields` | Both verdicts, whether the request loads and who stopped it | D4. Rust checks the Wayfinch half |
-| `rules` | Accept, ignore or refuse, a reason or hint code, and whether the engine blocks a sample request today (`blocks`) | D3. Rust checks `blocks` |
+| `rules` | Accept, ignore or refuse, a reason or hint code, and the raw engine decision (`blocks`) | Rust checks the editor and raw parser separately |
 
 `page-error` and `request-error` are engine results. In the browser, both let the request go ahead.
 
@@ -222,11 +218,11 @@ Two runs on the [optimized Windows build](optimized-build.md#recorded-run) passe
 
 Page times run from navigation start through the load event. Process launch is outside that interval. Other tests were running on this machine. Use the [performance procedure](performance.md) for benchmark claims.
 
-## Native changes for D3
+## Editor and exception check
 
-1. **Keep the full verdict.** `Blocking::Blocks` turns errors into “allow”, and the C interface returns 0 for both “allowed” and “site exception”. D3 needs block, allow, exception and error kept apart, plus the text of the rule that matched. The engine can supply that text if the list is compiled in its debug mode.
-2. **Connect exceptions.** Load `wayfinch_block_exception` and call it on the request worker, so changes and checks stay in order.
-3. **Add a rule check.** Expose the line-by-line verdicts through the core and call it before saving. The engine’s own line parser reports most errors. Invalid regular expressions, spaces, unsupported types and rules that match everything need extra checks.
+`node windows/test-browser.mjs target/optimized-kit/browser rules` runs the [editor checks](../windows/test-rules.mjs) with synthetic regular and private tabs. It checks line selection, editing while active, exceptions on two different ports, restart, removal, stale documents, two editors and unreadable files. The test uses disposable copies of the browser and profile.
+
+The request worker returns a decision and the source line from the same match. The local editor disables rule fusion to keep that position exact. Features displays the latest blocked request type and the corresponding line of the saved list across this profile’s regular tabs. The browser retains only one type and line number in memory. It clears them when the engine is replaced or stopped. Neither request addresses nor a browsing history are saved for this explanation.
 
 ## Not verified
 

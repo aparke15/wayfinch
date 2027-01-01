@@ -79,9 +79,13 @@ Installing and turning on are separate steps. Choose **Install** to add a featur
 
 ### Request blocking
 
-Enter one network filter per line before turning it on. For example, `||ads.example^$script` blocks script requests to a fictional host. The editable list is local to this profile, with a 128 KiB limit. There are no automatic downloads. To change the list, turn blocking off, edit the rules and turn it back on. Reload tabs that were already open when you enabled it.
+Enter one network filter per line before turning it on. For example, `||ads.example^$script` blocks script requests to a fictional host. Choose **Check rules** to validate up to 128 KiB of local text without saving. A line number takes you to the problem. **Turn on** checks again before saving. Reload pages that were already open when you turned it on.
 
-Wayfinch’s optional package uses Brave’s [adblock-rust](https://github.com/brave/adblock-rust) library with its own local rule list. Changing it leaves the shell’s Shields settings alone.
+**Latest block in this profile** shows which rule stopped the last request and its type. Choose **Refresh** after reproducing a problem, or **Edit rules** to jump to the matching line. The current list keeps working while you edit. **Save changes** replaces it only after validation. The browser keeps no request history here.
+
+To turn off your rules on one site, leave its tab open and choose **Choose an open site** in Features. Check the full origin, including any port, then choose **Turn off rules** beside it. Reload the site. **Remove exception** undoes that choice even when the feature is off. The filter list and exceptions stay as plain text in this profile across removal and reinstallation. Changes to these rules leave Shields alone.
+
+Wayfinch’s optional package uses Brave’s [adblock-rust](https://github.com/brave/adblock-rust) library with its own local rule list.
 
 The [request hook](../windows/browser/filter.cc) uses the browser’s top-frame origin. It checks eligible HTTP(S) subresources, subframes and each redirect they follow. Tests distinguish scripts, frames, beacons, link pings and fetch requests. It skips top-level documents, opaque or missing origins, WebSockets and private profiles. On an engine error the host passes the request along. A dedicated worker handles verdicts independently of Recall searches. See the [blocking scope](request-blocking.md).
 
@@ -242,4 +246,4 @@ The [daily-use pack](daily-use-tests.md) covers bookmarks, files, media, calls, 
 
 To check a kit with any selection of packages, including a base-only build, run `node windows/test-browser.mjs target/wayfinch-kit/browser catalog`. This mode checks Quick setup, the offered packages, live status in Settings, [loaded DLL paths](../windows/test-modules.ps1) and request behavior without the sample fixture. It restarts after installation to verify that packages stay off until you turn them on and that Recall has created neither a key nor a database.
 
-Append `base`, `blocking` or `recall` after `catalog` to offer just that selection in a disposable copy. The original kit stays intact. The separate [blocking check](request-blocking.md#browser-check) exercises the first page after restart and counts decisions on redirects.
+Append `base`, `blocking` or `recall` after `catalog` to offer just that selection in a disposable copy. The original kit stays intact. The separate [blocking check](request-blocking.md#browser-check) exercises the first page after restart and counts decisions on redirects. Use `rules` for the [editor and site exceptions](request-blocking.md#editor-and-exception-check).

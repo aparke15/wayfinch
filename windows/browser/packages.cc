@@ -16,6 +16,7 @@
 #include "base/json/json_writer.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -198,8 +199,11 @@ std::unique_ptr<Core> Core::Start() {
 Blocking::Blocking() = default;
 Blocking::~Blocking() = default;
 
-std::unique_ptr<Blocking> Blocking::Start(const std::string& rules) {
-  if (rules.empty() || rules.find('\0') != std::string::npos) {
+std::unique_ptr<Blocking> Blocking::Prepare(const std::string& rules,
+                                            Mode mode,
+                                            base::DictValue& review) {
+  if (rules.size() > 128 * 1024 || rules.find('\0') != std::string::npos ||
+      !base::IsStringUTF8(rules)) {
     return nullptr;
   }
   auto service = std::make_unique<Blocking>();
@@ -208,34 +212,54 @@ std::unique_ptr<Blocking> Blocking::Start(const std::string& rules) {
   if (!lib.is_valid()) {
     return nullptr;
   }
-  auto make = Symbol<decltype(&wayfinch_block_new)>(lib, "wayfinch_block_new");
+  auto prepare =
+      Symbol<decltype(&wayfinch_block_prepare)>(lib, "wayfinch_block_prepare");
+  auto release = Symbol<decltype(&wayfinch_free)>(lib, "wayfinch_free");
   auto close =
       Symbol<decltype(&wayfinch_block_close)>(lib, "wayfinch_block_close");
   service->check_ =
-      Symbol<decltype(&wayfinch_block_check)>(lib, "wayfinch_block_check");
-  if (!make || !close || !service->check_) {
+      Symbol<decltype(&wayfinch_block_decide)>(lib, "wayfinch_block_decide");
+  service->exception_ = Symbol<decltype(&wayfinch_block_exception)>(
+      lib, "wayfinch_block_exception");
+  if (!prepare || !close || !release || !service->check_ ||
+      !service->exception_) {
     return nullptr;
   }
-  service->engine_ = decltype(engine_)(make(rules.c_str()), close);
-  if (!service->engine_) {
+  WayfinchBlocker* engine = nullptr;
+  std::unique_ptr<char, decltype(release)> json(
+      prepare(rules.c_str(), mode == Mode::kRestore,
+              mode == Mode::kCheck ? nullptr : &engine),
+      release);
+  service->engine_ = decltype(engine_)(engine, close);
+  if (!json) {
     return nullptr;
   }
-  return service;
+  auto report = base::JSONReader::ReadDict(json.get(), base::JSON_PARSE_RFC);
+  if (!report) {
+    return nullptr;
+  }
+  review = std::move(*report);
+  return engine ? std::move(service) : nullptr;
 }
 
-bool Blocking::Blocks(const std::string& url,
-                      const std::string& top,
-                      const std::string& kind,
-                      const std::string& method) const {
+bool Blocking::SetException(const std::string& origin, bool allow) {
+  return exception_(engine_.get(), origin.c_str(), allow) == 0;
+}
+
+Blocking::Verdict Blocking::Check(const std::string& url,
+                                  const std::string& top,
+                                  const std::string& kind,
+                                  const std::string& method) const {
+  uint32_t line = 0;
   const auto decision = check_(engine_.get(), url.c_str(), top.c_str(),
-                               kind.c_str(), method.c_str());
+                               kind.c_str(), method.c_str(), &line);
   // Count actual engine calls, including errors, after any startup wait.
   // Kind comes from the fixed list in filter.cc. Never trace addresses,
   // rule text, methods or other page data.
   TRACE_EVENT_INSTANT(TRACE_DISABLED_BY_DEFAULT("network"),
                       "Wayfinch.RequestChecked", "kind", kind, "decision",
                       decision);
-  return decision == 1;
+  return {decision, line};
 }
 
 Recall::Recall() = default;

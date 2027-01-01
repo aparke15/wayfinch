@@ -46,17 +46,27 @@ class Core {
 // releasing the library itself.
 class Blocking {
  public:
+  enum class Mode { kCheck, kSave, kRestore };
+  struct Verdict {
+    int decision;
+    uint32_t line;
+  };
   Blocking();
   ~Blocking();
-  static std::unique_ptr<Blocking> Start(const std::string& rules);
-  bool Blocks(const std::string& url,
-              const std::string& top,
-              const std::string& kind,
-              const std::string& method) const;
+  // A check or a refused list returns only the review, without a live engine.
+  static std::unique_ptr<Blocking> Prepare(const std::string& rules,
+                                           Mode mode,
+                                           base::DictValue& review);
+  bool SetException(const std::string& origin, bool allow);
+  Verdict Check(const std::string& url,
+                const std::string& top,
+                const std::string& kind,
+                const std::string& method) const;
 
  private:
   base::ScopedNativeLibrary library_;
-  decltype(&wayfinch_block_check) check_ = nullptr;
+  decltype(&wayfinch_block_decide) check_ = nullptr;
+  decltype(&wayfinch_block_exception) exception_ = nullptr;
   std::unique_ptr<WayfinchBlocker, decltype(&wayfinch_block_close)> engine_{
       nullptr, nullptr};
 };

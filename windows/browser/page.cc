@@ -2,7 +2,9 @@
 #include "wayfinch/page.h"
 
 #include <algorithm>
+#include <map>
 #include <memory>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,13 +16,18 @@
 #include "base/json/json_reader.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/weak_ptr.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_ui.h"
@@ -32,6 +39,7 @@
 #include "content/public/common/url_constants.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 #include "wayfinch/hooks.h"
 #include "wayfinch/profile.h"
 #include "wayfinch/resources.h"
@@ -39,6 +47,28 @@
 
 namespace wayfinch {
 namespace {
+// An exception is a choice about an open, committed page. Never accept an
+// origin supplied by the renderer, including a URL from the address bar.
+std::string SiteOrigin(Profile& profile, content::WebContents* contents) {
+  if (!contents || contents->IsBeingDestroyed() ||
+      !profile.Owns(contents->GetBrowserContext()) ||
+      contents->GetController().GetPendingEntry()) {
+    return {};
+  }
+  const auto* entry = contents->GetController().GetLastCommittedEntry();
+  auto* frame = contents->GetPrimaryMainFrame();
+  const auto& url = frame->GetLastCommittedURL();
+  if (!entry || entry->GetPageType() != content::PAGE_TYPE_NORMAL ||
+      entry->IsViewSourceMode() ||
+      !entry->GetVirtualURL().SchemeIsHTTPOrHTTPS() || !frame->IsActive() ||
+      !frame->IsRenderFrameLive() || frame->IsErrorDocument() ||
+      !url.SchemeIsHTTPOrHTTPS() || url.has_username() || url.has_password() ||
+      !frame->GetLastCommittedOrigin().IsSameOriginWith(url)) {
+    return {};
+  }
+  return frame->GetLastCommittedOrigin().Serialize();
+}
+
 class Handler : public content::WebUIMessageHandler,
                 public content::WebContentsObserver {
  public:
@@ -50,6 +80,15 @@ class Handler : public content::WebUIMessageHandler,
     web_ui()->RegisterMessageCallback(
         "wayfinchChange",
         base::BindRepeating(&Handler::Change, base::Unretained(this)));
+    web_ui()->RegisterMessageCallback(
+        "wayfinchReviewRules",
+        base::BindRepeating(&Handler::ReviewRules, base::Unretained(this)));
+    web_ui()->RegisterMessageCallback(
+        "wayfinchOpenSites",
+        base::BindRepeating(&Handler::OpenSites, base::Unretained(this)));
+    web_ui()->RegisterMessageCallback(
+        "wayfinchException",
+        base::BindRepeating(&Handler::Exception, base::Unretained(this)));
     web_ui()->RegisterMessageCallback(
         "wayfinchSearch",
         base::BindRepeating(&Handler::Search, base::Unretained(this)));
@@ -81,11 +120,13 @@ class Handler : public content::WebUIMessageHandler,
     changes_ = {};
     weak_factory_.InvalidateWeakPtrs();
     addresses_.clear();
+    choices_.clear();
   }
 
   void OnVisibilityChanged(content::Visibility visibility) override {
     if (visibility != content::Visibility::VISIBLE) {
       addresses_.clear();
+      choices_.clear();
     }
   }
 
@@ -115,6 +156,7 @@ class Handler : public content::WebUIMessageHandler,
   }
 
   void Changed() {
+    choices_.clear();
     auto profile = GetProfile(false);
     if (!profile || !IsJavascriptAllowed()) {
       return;
@@ -128,8 +170,13 @@ class Handler : public content::WebUIMessageHandler,
   }
 
   void Change(const base::ListValue& args) {
-    if (!IsJavascriptAllowed() || args.size() != 3 || !args[0].is_string() ||
-        !args[1].is_int() || !args[2].is_string()) {
+    if (!IsJavascriptAllowed()) {
+      return;
+    }
+    if (args.size() != 4 || !args[0].is_string() || !args[1].is_int() ||
+        !args[2].is_string() || !args[3].is_string() ||
+        args[3].GetString().size() > 20) {
+      CallJavascriptFunction("wayfinchRefused");
       return;
     }
     const auto& id = args[0].GetString();
@@ -144,11 +191,106 @@ class Handler : public content::WebUIMessageHandler,
       return;
     }
     profile->Change(
-        id, action, rules,
+        id, action, rules, args[3].GetString(),
+        base::BindOnce(&Handler::Status, weak_factory_.GetWeakPtr()));
+  }
+
+  void ReviewRules(const base::ListValue& args) {
+    if (!IsJavascriptAllowed()) {
+      return;
+    }
+    auto profile = GetProfile(true);
+    if (!profile || args.size() != 3 || !args[0].is_string() ||
+        args[0].GetString().size() > 128 * 1024 || !args[1].is_string() ||
+        args[1].GetString().size() > 20 || !args[2].is_bool()) {
+      CallJavascriptFunction("wayfinchRefused");
+      return;
+    }
+    profile->ReviewRules(
+        args[0].GetString(), args[1].GetString(), args[2].GetBool(),
+        base::BindOnce(&Handler::Status, weak_factory_.GetWeakPtr()));
+  }
+
+  void OpenSites(const base::ListValue& args) {
+    choices_.clear();
+    if (!IsJavascriptAllowed()) {
+      return;
+    }
+    auto profile = GetProfile(true);
+    if (!profile || !profile->BlockingActive() || !args.empty()) {
+      CallJavascriptFunction("wayfinchRefused");
+      return;
+    }
+    base::ListValue sites;
+    std::set<std::string> seen;
+    GlobalBrowserCollection::GetInstance()->ForEach(
+        [&](BrowserWindowInterface* browser) {
+          if (browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+              browser->IsDeleteScheduled() ||
+              !profile->Owns(browser->GetProfile())) {
+            return true;
+          }
+          for (auto* tab : browser->GetAllTabInterfaces()) {
+            auto* contents = tab->GetContents();
+            auto origin = SiteOrigin(*profile, contents);
+            if (origin.empty() || origin.size() >= 8192 ||
+                !seen.insert(origin).second) {
+              continue;
+            }
+            const auto key = base::UnguessableToken::Create().ToString();
+            choices_.emplace(
+                key,
+                Site{origin,
+                     contents->GetPrimaryMainFrame()->GetWeakDocumentPtr()});
+            sites.Append(
+                base::DictValue().Set("key", key).Set("origin", origin));
+          }
+          return true;
+        });
+    CallJavascriptFunction("wayfinchSites", base::Value(std::move(sites)));
+  }
+
+  void Exception(const base::ListValue& args) {
+    if (!IsJavascriptAllowed()) {
+      return;
+    }
+    auto profile = GetProfile(true);
+    if (!profile || args.size() != 3 || !args[0].is_bool() ||
+        !args[1].is_string() || args[1].GetString().size() >= 8192 ||
+        !args[2].is_string() || args[2].GetString().size() > 20) {
+      CallJavascriptFunction("wayfinchRefused");
+      return;
+    }
+    const bool allow = args[0].GetBool();
+    std::string origin = args[1].GetString();
+    if (allow) {
+      const auto choice = choices_.find(origin);
+      auto* frame = choice == choices_.end()
+                        ? nullptr
+                        : choice->second.document.AsRenderFrameHostIfValid();
+      auto* contents =
+          frame ? content::WebContents::FromRenderFrameHost(frame) : nullptr;
+      if (!profile->BlockingActive() || !contents ||
+          frame != contents->GetPrimaryMainFrame() ||
+          SiteOrigin(*profile, contents) != choice->second.origin) {
+        choices_.clear();
+        CallJavascriptFunction("wayfinchRefused");
+        return;
+      }
+      origin = choice->second.origin;
+    }
+    // Revocation can only remove an exact existing entry in this profile.
+    choices_.clear();
+    profile->ChangeException(
+        std::move(origin), args[2].GetString(), allow,
         base::BindOnce(&Handler::Status, weak_factory_.GetWeakPtr()));
   }
 
   void Status(base::DictValue state) {
+    if (auto profile = GetProfile(false);
+        profile && profile->BlockingActive()) {
+      state.Set("lastBlock", profile->LastBlock().Clone());
+    }
     if (state.FindBool("forgotten").value_or(false) ||
         !state.FindDict("recall")->FindBool("active").value_or(false)) {
       addresses_.clear();
@@ -251,6 +393,11 @@ class Handler : public content::WebUIMessageHandler,
         {}, base::BindOnce(&Handler::Status, weak_factory_.GetWeakPtr()));
   }
 
+  struct Site {
+    std::string origin;
+    content::WeakDocumentPtr document;
+  };
+  std::map<std::string, Site> choices_;
   std::vector<std::string> addresses_;
   uint64_t results_epoch_ = 0;
   base::CallbackListSubscription changes_;

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="palettes.css">
   <link rel="stylesheet" href="modules.css">
   <script src="modules.js" defer></script>
+  <script src="blocking.js" defer></script>
 </head>
 <body>
   <main>
@@ -52,21 +53,49 @@
                 <li><strong>Sees</strong>
                   <span>The address, type and method of each request it checks, and the site you’re on. It isn’t given page content and doesn’t run in private windows.</span></li>
                 <li><strong>Stores</strong>
-                  <span>Your filter list, as plain text in this profile. It’s saved when you turn this on. It keeps no log of requests.</span></li>
+                  <span>Your filters and site exceptions stay in this profile as plain text. Only the latest blocked request type and rule number stay in memory. No request addresses are saved.</span></li>
                 <li><strong>To stop</strong>
                   <span>Choose Turn off or Remove. Shields settings don’t change.</span></li>
                 <li><strong>If removed</strong>
-                  <span>Your filter list stays and comes back if you add the feature again.</span></li>
+                  <span>Your filters and site exceptions stay and come back if you add the feature again.</span></li>
               </ul>
             </details>
           </div>
           <div class="actions"></div>
         </div>
-        <div id="editor" class="details" hidden>
-          <label for="rules">Network filters</label>
-          <textarea id="rules" rows="4" maxlength="131072" spellcheck="false"
-                    placeholder="||ads.example^$script" aria-describedby="rules-hint"></textarea>
-          <p id="rules-hint">Enter one rule per line, up to 128 KiB. Reload open pages after turning this on.</p>
+        <div id="blocking-tools" class="details" hidden>
+          <p id="rule-storage" class="error" role="alert" hidden></p>
+          <div id="blocking-active" hidden>
+            <h3>Latest block in this profile</h3>
+            <p id="last-block" role="status"></p>
+            <code id="matched-rule" dir="ltr" hidden></code>
+            <div class="buttons">
+              <button type="button" id="edit-rules" class="secondary">Edit rules</button>
+              <button type="button" id="refresh-block" class="plain">Refresh</button>
+            </div>
+          </div>
+          <div id="editor" hidden>
+            <label for="rules">Network filters</label>
+            <textarea id="rules" rows="5" maxlength="131072" spellcheck="false" dir="ltr"
+                      placeholder="||ads.example^$script" aria-describedby="rules-hint review-summary"></textarea>
+            <p id="rules-hint">Enter one rule per line, up to 128 KiB. Reload open pages after turning this on.</p>
+            <div class="buttons">
+              <button type="button" id="save-rules" hidden>Save changes</button>
+              <button type="button" id="check-rules" class="secondary">Check rules</button>
+              <button type="button" id="cancel-rules" class="plain" hidden>Cancel</button>
+            </div>
+            <p id="review-summary" role="status"></p>
+            <ul id="rule-issues"></ul>
+          </div>
+          <div id="site-tools" hidden>
+            <h3>Site exceptions</h3>
+            <p>Turn off your rules for one exact site, including its scheme and port. Brave Shields may still block requests.</p>
+            <ul id="exceptions" class="site-list"></ul>
+            <button id="open-sites" type="button" class="secondary" aria-expanded="false"
+                    aria-controls="site-choices">Choose an open site</button>
+            <ul id="site-choices" class="site-list" hidden></ul>
+            <p id="site-status" role="status"></p>
+          </div>
         </div>
       </section>
       <section id="recall" aria-labelledby="recall-name">

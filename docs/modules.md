@@ -8,7 +8,7 @@ The native browser owns navigation, tabs, profile isolation, private browsing, t
 
 | Optional feature | Stable ID and Cargo feature | What it owns | Current host support |
 | --- | --- | --- | --- |
-| Request blocking | `blocking` | Network rules, compiled engine and exceptions | Windows package with an editable local rule list |
+| Request blocking | `blocking` | Network rules, compiled engine and exceptions | Windows package with a [checked editor, explanations and site exceptions](windows.md#request-blocking) |
 | Recall | `recall` | Search, encrypted SQLite, index keys, extraction, capture rules and retention | Windows package with local search, separately approved recording and deletion |
 | Saved sign-ins | `vault` | Fill tickets and save offers | Rust decisions only |
 | User scripts | `scripts` | Reviewed code, match rules, grants and network checks | Rust decisions only |

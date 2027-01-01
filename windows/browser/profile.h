@@ -42,7 +42,21 @@ class Profile : public base::SupportsUserData::Data,
   void Appearance(base::DictValue change, Reply reply);
   // Only the first visible New Tab of a fresh profile gets automatic setup.
   bool TakeWelcome();
-  void Change(std::string id, int action, std::string rules, Reply reply);
+  void Change(std::string id,
+              int action,
+              std::string rules,
+              std::string revision,
+              Reply reply);
+  void ReviewRules(std::string rules,
+                   std::string revision,
+                   bool save,
+                   Reply reply);
+  void ChangeException(std::string origin,
+                       std::string revision,
+                       bool allow,
+                       Reply reply);
+  bool BlockingActive() const { return !blocking_.is_null(); }
+  const base::DictValue& LastBlock() const { return last_block_; }
   void Search(std::string query, base::OnceCallback<void(std::string)> reply);
   void Forget(std::string address, Reply reply);
   uint64_t ResultsEpoch() const { return results_epoch_; }
@@ -76,6 +90,8 @@ class Profile : public base::SupportsUserData::Data,
   bool filter_ready_ = false;
   base::OnceClosureList initial_checks_;
   base::SequenceBound<std::unique_ptr<Blocking>> blocking_;
+  uint64_t filter_epoch_ = 0;
+  base::DictValue last_block_;
   bool starting_ = false;
   uint64_t generation_ = 0;
   uint64_t results_epoch_ = 0;

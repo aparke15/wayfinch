@@ -70,9 +70,12 @@ node windows/test-browser.mjs $app catalog blocking
 node windows/test-browser.mjs $app catalog recall
 node windows/test-browser.mjs $app catalog
 node windows/test-browser.mjs $app blocking
+node windows/test-browser.mjs $app rules
 ```
 
 Each catalog run checks which features can be installed, restarts the browser, then turns on and removes the selected features. It checks loaded module paths in the browser, the absence of all three Wayfinch DLLs in live renderers, the Settings summary, network behavior and the absence of a Recall key or database before first use. The integrity run tests a changed core file, a missing file and recovery with the original one. The [blocking check](request-blocking.md#browser-check) exercises requests in a local fixture.
+
+The [rules check](request-blocking.md#editor-and-exception-check) uses two Features windows to exercise stale edits. It also tests saved exceptions, invalid lists and the privacy of the site picker.
 
 These checks do not cover Setup, channel coexistence, production signing, updater delivery, a clean machine without build tools, physical graphics hardware or active recording. The [release plan](windows-mvp-work.md) tracks those separately.
 

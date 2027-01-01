@@ -18,6 +18,59 @@ unsafe fn take(s: *mut c_char) -> serde_json::Value {
     value
 }
 
+#[cfg(feature = "blocking")]
+#[test]
+fn checked_blocker_reports_only_lines_and_preserves_the_original_abi() {
+    let mut slot = ptr::null_mut();
+    let rules = c"! local\n||example.org^$script\n/bad(/";
+    let url = c"https://example.org/secret?token=private".as_ptr();
+    let page = c"https://site.example:8443/".as_ptr();
+    let kind = c"script".as_ptr();
+    let method = c"GET".as_ptr();
+    let mut line = 42;
+    // SAFETY: All strings are literals. The output slots are exclusive, and
+    // each allocation is released once by the library that created it.
+    unsafe {
+        let report = take(wayfinch_block_prepare(rules.as_ptr(), 0, ptr::null_mut()));
+        assert_eq!(report["accepted"], 1);
+        assert_eq!(report["issues"][0]["line"], 3);
+        assert!(!report.to_string().contains("example.org"));
+        assert_eq!(
+            take(wayfinch_block_prepare(rules.as_ptr(), 0, &mut slot)),
+            report
+        );
+        assert!(slot.is_null());
+        assert!(wayfinch_block_prepare(rules.as_ptr(), 2, &mut slot).is_null());
+        assert!(wayfinch_block_prepare(ptr::null(), 1, &mut slot).is_null());
+        assert_eq!(
+            wayfinch_block_decide(slot, url, page, kind, method, &mut line),
+            -1
+        );
+        assert_eq!(line, 0);
+        assert_eq!(
+            take(wayfinch_block_prepare(rules.as_ptr(), 1, &mut slot)),
+            report
+        );
+        assert!(!slot.is_null());
+        assert!(wayfinch_block_prepare(rules.as_ptr(), 1, &mut slot).is_null());
+        assert_eq!(
+            wayfinch_block_decide(slot, url, page, kind, method, &mut line),
+            1
+        );
+        assert_eq!(line, 2);
+        assert_eq!(wayfinch_block_exception(slot, page, 1), 0);
+        assert_eq!(
+            wayfinch_block_decide(slot, url, page, kind, method, &mut line),
+            2
+        );
+        assert_eq!(line, 0);
+        assert_eq!(wayfinch_block_check(slot, url, page, kind, method), 0);
+        assert_eq!(wayfinch_block_exception(slot, page, 0), 0);
+        assert_eq!(wayfinch_block_check(slot, url, page, kind, method), 1);
+        wayfinch_block_close(slot);
+    }
+}
+
 #[test]
 fn native_appearance_roundtrip_and_bad_inputs() {
     assert_eq!(wayfinch_abi_version(), 2);

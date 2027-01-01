@@ -10,7 +10,7 @@ const actions = {install: 0, enable: 1, disable: 2, remove: 3};
 let busy = true;
 let searching = false;
 let refreshAfterSearch = false;
-let dirty = false;
+let revision = '';
 let returnFocus;
 
 const palettes = ['Saffron', 'Harbor', 'Bluejay', 'Fern', 'Bramble', 'Iris', 'Canyon', 'Graphite'];
@@ -41,17 +41,10 @@ function pending(value) {
     control.disabled = value;
   }
   if (value) return;
-  validateRules();
+  blockingTools.validate();
   validateForget();
   if (document.activeElement === document.body) interrupted?.focus({preventScroll: true});
   interrupted = undefined;
-}
-
-function validateRules() {
-  const enable = find('#blocking .enable');
-  if (enable) {
-    enable.disabled = busy || !rules.value.trim() || byteLength(rules.value) > limit;
-  }
 }
 
 // Saved pages can only be deleted while recording is known to be stopped.
@@ -64,23 +57,19 @@ function validateForget() {
       : 'Saved pages can’t be deleted because the recording state is unknown.';
 }
 
-rules.addEventListener('input', () => {
-  dirty = true;
-  validateRules();
-});
-
 function action(section, name, label, style = '') {
+  const version = revision;
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = label;
   button.className = name + ' ' + style;
   button.setAttribute('aria-label', label + ' ' + section.querySelector('h2').textContent);
   button.addEventListener('click', () => {
-    if (busy) return;
+    if (busy || !button.isConnected) return;
     returnFocus = section;
     const text = section.id === 'blocking' && name === 'enable' ? rules.value : '';
     pending(true);
-    chrome.send('wayfinchChange', [section.id, actions[name], text]);
+    chrome.send('wayfinchChange', [section.id, actions[name], text, version]);
   });
   section.querySelector('.actions').append(button);
 }
@@ -243,6 +232,7 @@ function finishRecall(request, forgotten) {
 
 window.wayfinchStatus = data => {
   const {blocking, recall} = data;
+  revision = data.revision;
   const request = recallRequest;
   recallRequest = undefined;
   closeForget();
@@ -254,14 +244,14 @@ window.wayfinchStatus = data => {
       data.captureError || '';
   const inPanel = recall.active && data.capture;
   message.hidden = error ? Boolean(inPanel) : data.changed !== false;
-  message.textContent = error || 'Change failed. Check the package, profile and any network filters.';
+  message.textContent = error || (data.stale
+      ? 'These settings changed in another window. Review the current choices and try again.'
+      : 'Change failed. Check the package, profile and any network filters.');
   const sections = [...document.querySelectorAll('#features section')];
   const count = sections.filter(section => data[section.id].active).length;
   find('#summary').textContent = count + ' of ' + sections.length + ' on';
   for (const section of sections) render(section.id, data[section.id], data.coreUnavailable);
-  find('#editor').hidden = blocking.state !== 1 || !blocking.available;
-  if (find('#editor').hidden) dirty = false;
-  if (!dirty) rules.value = data.rules || '';
+  const ruleFocus = blockingTools.render(data);
   find('#search').hidden = !recall.active;
   if (!recall.active) clearSearch();
   const captureFocus = renderCapture(recall.active, data.capture, error);
@@ -274,6 +264,7 @@ window.wayfinchStatus = data => {
     control?.focus();
     returnFocus = undefined;
   }
+  ruleFocus?.();
 };
 
 window.wayfinchRefused = () => {
@@ -282,6 +273,7 @@ window.wayfinchRefused = () => {
   const recallFailed = recallRequest;
   captureRequest = returnFocus = recallRequest = undefined;
   searching = refreshAfterSearch = false;
+  blockingTools.refused();
   pending(false);
   if (request) {
     showCaptureError(text);

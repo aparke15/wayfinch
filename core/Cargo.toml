@@ -9,7 +9,7 @@ publish.workspace = true
 
 [features]
 default = []
-blocking = ["dep:adblock", "dep:thiserror"]
+blocking = ["dep:adblock", "dep:regex", "dep:thiserror"]
 recall = [
     "dep:cc", "dep:getrandom", "dep:percent-encoding", "dep:psl", "dep:regex",
     "dep:rusqlite", "dep:sha2", "dep:sqlite3mc-src", "dep:thiserror",

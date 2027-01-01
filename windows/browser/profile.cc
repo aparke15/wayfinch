@@ -3,16 +3,16 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
-#include "base/files/important_file_writer.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
-#include "base/strings/string_util.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/profiles/profile.h"
@@ -22,6 +22,7 @@
 #include "wayfinch/capture.h"
 #include "wayfinch/hooks.h"
 #include "wayfinch/packages.h"
+#include "wayfinch/rules.h"
 
 namespace wayfinch {
 namespace {
@@ -47,11 +48,6 @@ struct ChangeResult {
   std::unique_ptr<Blocking> blocking;
 };
 
-bool ValidRules(const std::string& text) {
-  return text.size() <= kEditorLimit && text.find('\0') == std::string::npos &&
-         base::IsStringUTF8(text) &&
-         text.find_first_not_of(" \t\r\n") != std::string::npos;
-}
 }  // namespace
 
 class Worker {
@@ -62,9 +58,11 @@ class Worker {
   bool HasNoProfileData() const { return !base::PathExists(directory_); }
 
   std::unique_ptr<Blocking> StartBlocking() {
-    auto engine = State(kBlocking) == WAYFINCH_ENABLED
-                      ? Blocking::Start(ReadRules())
-                      : nullptr;
+    const int state = State(kBlocking);
+    if (state == WAYFINCH_DISABLED || state == WAYFINCH_ENABLED) {
+      rules_.emplace(directory_);
+    }
+    auto engine = state == WAYFINCH_ENABLED ? rules_->Restore() : nullptr;
     blocking_active_ = !!engine;
     return engine;
   }
@@ -87,8 +85,9 @@ class Worker {
         result.Set("captureError", capture_error_);
       }
     }
-    if (State(kBlocking) == WAYFINCH_DISABLED) {
-      result.Set("rules", ReadRules());
+    result.Set("revision", base::NumberToString(revision_));
+    if (rules_ && State(kBlocking) > WAYFINCH_ABSENT) {
+      rules_->Inspect(result);
     }
     return result;
   }
@@ -127,7 +126,10 @@ class Worker {
     return choice;
   }
 
-  ChangeResult Change(std::string id, int action, std::string rules) {
+  ChangeResult Change(std::string id,
+                      int action,
+                      std::string rules,
+                      std::string revision) {
     const Package* package = id == kBlocking.id ? &kBlocking
                              : id == kRecall.id ? &kRecall
                                                 : nullptr;
@@ -138,16 +140,71 @@ class Worker {
       capture_error_.clear();
     }
     std::unique_ptr<Blocking> next_blocking;
-    const bool changed =
-        core_ && package && Apply(*package, action, rules, next_blocking);
+    base::DictValue review;
+    const bool current = revision == base::NumberToString(revision_);
+    const bool changed = current && core_ && package &&
+                         Apply(*package, action, rules, next_blocking, review);
     const bool publish = changed && package == &kBlocking;
+    if (changed) {
+      ++revision_;
+    }
     if (publish) {
+      if (action == WAYFINCH_INSTALL) {
+        rules_.emplace(directory_);
+      } else if (action == WAYFINCH_REMOVE) {
+        rules_.reset();
+      }
       blocking_active_ = !!next_blocking;
     }
     base::DictValue result = Inspect();
     result.Set("changed", changed);
+    result.Set("stale", !current);
+    if (!review.empty()) {
+      result.Set("review", std::move(review));
+    }
     return {std::move(result), publish,
             publish ? std::move(next_blocking) : nullptr};
+  }
+
+  ChangeResult ReviewRules(std::string text, std::string revision, bool save) {
+    const bool current = revision == base::NumberToString(revision_);
+    base::DictValue review;
+    std::unique_ptr<Blocking> engine;
+    const int state = State(kBlocking);
+    if (current && rules_ && state > WAYFINCH_ABSENT) {
+      if (!save) {
+        Blocking::Prepare(text, Blocking::Mode::kCheck, review);
+      } else if (state == WAYFINCH_ENABLED) {
+        engine = rules_->Save(text, review);
+        if (engine) {
+          ++revision_;
+          blocking_active_ = true;
+        }
+      }
+    }
+    auto result = Inspect();
+    result.Set("stale", !current);
+    result.Set("changed", save ? !!engine : !review.empty());
+    result.Set("review", std::move(review));
+    return {std::move(result), !!engine, std::move(engine)};
+  }
+
+  base::DictValue ChangeException(const std::string& origin,
+                                  const std::string& revision,
+                                  bool allow) {
+    const bool current = revision == base::NumberToString(revision_);
+    const int state = State(kBlocking);
+    const bool changed =
+        current && rules_ && state > WAYFINCH_ABSENT &&
+        (!allow || (blocking_active_ && state == WAYFINCH_ENABLED)) &&
+        rules_->ChangeException(origin, allow);
+    if (changed) {
+      ++revision_;
+    }
+    auto result = Inspect();
+    result.Set("stale", !current);
+    result.Set("changed", changed);
+    return result;
   }
 
   std::string Search(const std::string& query) const {
@@ -229,23 +286,11 @@ class Worker {
     return result;
   }
 
-  base::FilePath RulesFile() const {
-    return directory_.AppendASCII("blocking.txt");
-  }
-
-  std::string ReadRules() const {
-    std::string text;
-    if (base::ReadFileToStringWithMaxSize(RulesFile(), &text, kEditorLimit) &&
-        ValidRules(text)) {
-      return text;
-    }
-    return {};
-  }
-
   bool Apply(const Package& package,
              int action,
              const std::string& rules,
-             std::unique_ptr<Blocking>& next_blocking) {
+             std::unique_ptr<Blocking>& next_blocking,
+             base::DictValue& review) {
     std::unique_ptr<Recall> next_recall;
     if (action == WAYFINCH_INSTALL &&
         (State(package) != WAYFINCH_ABSENT || !package.Install())) {
@@ -258,9 +303,7 @@ class Worker {
       // Compile before publishing a successful enable. A failed load cannot
       // turn the preference on or replace a working service.
       if (&package == &kBlocking) {
-        if (!ValidRules(rules) || !(next_blocking = Blocking::Start(rules)) ||
-            !base::ImportantFileWriter::WriteFileAtomically(RulesFile(),
-                                                            rules)) {
+        if (!rules_ || !(next_blocking = rules_->Save(rules, review))) {
           return false;
         }
       } else if (!(next_recall = Recall::Start())) {
@@ -281,6 +324,8 @@ class Worker {
   const base::FilePath directory_;
   const std::string profile_;
   const std::unique_ptr<Core> core_ = Core::Start();
+  uint64_t revision_ = 0;
+  std::optional<RuleStore> rules_;
   bool blocking_active_ = false;
   std::unique_ptr<Recall> recall_;
   std::string capture_error_;
@@ -353,6 +398,8 @@ Profile::~Profile() {
 }
 
 void Profile::Publish(std::unique_ptr<Blocking> engine) {
+  ++filter_epoch_;
+  last_block_.clear();
   if (engine) {
     blocking_.emplace(base::ThreadPool::CreateSingleThreadTaskRunner(
                           {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
@@ -396,6 +443,7 @@ void Profile::Appearance(base::DictValue change, Reply reply) {
 void Profile::Change(std::string id,
                      int action,
                      std::string rules,
+                     std::string revision,
                      Reply reply) {
   if (id == kRecall.id &&
       (action == WAYFINCH_DISABLE || action == WAYFINCH_REMOVE)) {
@@ -403,7 +451,7 @@ void Profile::Change(std::string id,
     CancelRecording();
   }
   worker_.AsyncCall(&Worker::Change)
-      .WithArgs(std::move(id), action, std::move(rules))
+      .WithArgs(std::move(id), action, std::move(rules), std::move(revision))
       .Then(base::BindOnce(
           [](base::WeakPtr<Profile> self, Reply reply, ChangeResult result) {
             if (!self) {
@@ -416,6 +464,59 @@ void Profile::Change(std::string id,
             std::move(reply).Run(std::move(result.status));
           },
           weak_factory_.GetWeakPtr(), std::move(reply)));
+}
+
+void Profile::ReviewRules(std::string rules,
+                          std::string revision,
+                          bool save,
+                          Reply reply) {
+  worker_.AsyncCall(&Worker::ReviewRules)
+      .WithArgs(std::move(rules), std::move(revision), save)
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, Reply reply, ChangeResult result) {
+            if (!self) {
+              return;
+            }
+            if (result.publish) {
+              self->Publish(std::move(result.blocking));
+              self->changed_.Notify();
+            }
+            std::move(reply).Run(std::move(result.status));
+          },
+          weak_factory_.GetWeakPtr(), std::move(reply)));
+}
+
+void Profile::ChangeException(std::string origin,
+                              std::string revision,
+                              bool allow,
+                              Reply reply) {
+  worker_.AsyncCall(&Worker::ChangeException)
+      .WithArgs(origin, std::move(revision), allow)
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, std::string origin, bool allow,
+             Reply reply, base::DictValue result) {
+            if (!self) {
+              return;
+            }
+            if (result.FindBool("changed").value_or(false)) {
+              self->changed_.Notify();
+              if (self->BlockingActive()) {
+                // No rebuild. The next request queues behind the change.
+                self->blocking_.AsyncCall(&Blocking::SetException)
+                    .WithArgs(std::move(origin), allow)
+                    .Then(base::BindOnce(
+                        [](Reply reply, base::DictValue status, bool applied) {
+                          status.Set("exceptionFailed", !applied);
+                          std::move(reply).Run(std::move(status));
+                        },
+                        std::move(reply), std::move(result)));
+                return;
+              }
+            }
+            std::move(reply).Run(std::move(result));
+          },
+          weak_factory_.GetWeakPtr(), std::move(origin), allow,
+          std::move(reply)));
 }
 
 void Profile::Search(std::string query,
@@ -567,9 +668,25 @@ void Profile::Check(std::string url,
     std::move(done).Run(false);
     return;
   }
-  blocking_.AsyncCall(&Blocking::Blocks)
-      .WithArgs(std::move(url), std::move(top), std::move(kind),
-                std::move(method))
-      .Then(std::move(done));
+  blocking_.AsyncCall(&Blocking::Check)
+      .WithArgs(std::move(url), std::move(top), kind, std::move(method))
+      .Then(base::BindOnce(
+          [](base::WeakPtr<Profile> self, uint64_t epoch, std::string kind,
+             base::OnceCallback<void(bool)> done, Blocking::Verdict verdict) {
+            if (done.IsCancelled()) {
+              return;
+            }
+            const bool block =
+                self && self->BlockingActive() && verdict.decision == 1;
+            if (block && epoch == self->filter_epoch_ && verdict.line) {
+              // Just the most recent type and rule in this session. Never
+              // retain the request URL, tab, site, timestamp or a history.
+              self->last_block_.Set("kind", std::move(kind));
+              self->last_block_.Set("line", static_cast<int>(verdict.line));
+            }
+            std::move(done).Run(block);
+          },
+          weak_factory_.GetWeakPtr(), filter_epoch_, std::move(kind),
+          std::move(done)));
 }
 }  // namespace wayfinch

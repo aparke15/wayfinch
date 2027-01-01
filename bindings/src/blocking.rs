@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-use super::{guard, owned_handle, text};
+use super::{guard, output, owned_handle, text};
 use std::{ffi::c_char, ptr::null_mut};
-use wayfinch_core::blocking::{Blocker, Decision};
+use wayfinch_core::blocking::{Blocker, Decision, review};
 
 /// # Safety
 /// Rules is null or a terminated string.
@@ -15,6 +15,64 @@ pub unsafe extern "C" fn wayfinch_block_new(rules: *const c_char) -> *mut Blocke
 }
 
 /// # Safety
+/// Rules is null or terminated. Out is null or points to a writable empty handle slot.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wayfinch_block_prepare(
+    rules: *const c_char,
+    restore: u8,
+    out: *mut *mut Blocker,
+) -> *mut c_char {
+    guard(null_mut(), || {
+        // SAFETY: When supplied, this slot belongs exclusively to the caller.
+        let slot = unsafe { out.as_mut() };
+        if restore > 1 || slot.as_ref().is_some_and(|s| !s.is_null()) {
+            return None;
+        }
+        // SAFETY: The list is borrowed for the duration of this call.
+        let review = review(unsafe { text(rules) }?)?;
+        let report = serde_json::to_string(&review).ok()?;
+        let engine = slot.as_ref().and_then(|_| review.compile(restore == 1));
+        let json = output(report)?;
+        if let (Some(out), Some(blocker)) = (slot, engine) {
+            *out = owned_handle(blocker);
+        }
+        Some(json)
+    })
+}
+
+/// # Safety
+/// Blocker is null or live on this worker. Line is null or points to a writable
+/// integer. Other inputs are null or terminated strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wayfinch_block_decide(
+    blocker: *const Blocker,
+    url: *const c_char,
+    top: *const c_char,
+    kind: *const c_char,
+    method: *const c_char,
+    line: *mut u32,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: The output is exclusively borrowed during the check.
+        let line = unsafe { line.as_mut() }?;
+        *line = 0;
+        // SAFETY: The worker owns this blocker and all strings for the entire call.
+        let verdict = unsafe {
+            blocker
+                .as_ref()?
+                .decide(text(url)?, text(top)?, text(kind)?, text(method)?)
+        }
+        .ok()?;
+        *line = verdict.line.unwrap_or_default();
+        Some(match verdict.decision {
+            Decision::Block => 1,
+            Decision::Allow => 0,
+            Decision::SiteException => 2,
+        })
+    })
+}
+
+/// # Safety
 /// Blocker is null or live on this worker. Other inputs are null or terminated strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn wayfinch_block_check(
@@ -24,16 +82,12 @@ pub unsafe extern "C" fn wayfinch_block_check(
     kind: *const c_char,
     method: *const c_char,
 ) -> i32 {
-    guard(-1, || {
-        // SAFETY: The worker owns this blocker and all strings for the entire call.
-        let decision = unsafe {
-            blocker
-                .as_ref()?
-                .check(text(url)?, text(top)?, text(kind)?, text(method)?)
-        }
-        .ok()?;
-        Some(i32::from(decision == Decision::Block))
-    })
+    let mut line = 0;
+    // SAFETY: Same inputs as this function and an exclusive local output.
+    match unsafe { wayfinch_block_decide(blocker, url, top, kind, method, &mut line) } {
+        2 => 0, // Preserve the original binary allow/block interface.
+        other => other,
+    }
 }
 
 /// # Safety

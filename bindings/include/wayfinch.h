@@ -147,6 +147,17 @@ void wayfinch_recall_stop(WayfinchRecorder *recorder);
 /* Only exported with WAYFINCH_BLOCKING. */
 typedef struct WayfinchBlocker WayfinchBlocker;
 WayfinchBlocker *wayfinch_block_new(const char *rules);
+/* Review a local list up to 128 KiB. Returns owned JSON with accepted, errors,
+ * hints and up to 12 issues {line,code,hint}. Pass NULL for out to review only,
+ * or the address of an empty slot to also compile the list when valid.
+ * Only for a previously saved list, restore=1 retains the accepted lines.
+ * Always check *out separately. A refusal returns a report but no blocker. */
+char *wayfinch_block_prepare(const char *rules, uint8_t restore, WayfinchBlocker **out);
+/* A single check. 2 site exception, 1 block, 0 allow, -1 error.
+ * line receives the matched one-based rule position, or 0 when unavailable. */
+int32_t wayfinch_block_decide(const WayfinchBlocker *blocker, const char *url,
+                              const char *top, const char *kind, const char *method,
+                              uint32_t *line);
 /* 1 block, 0 allow, -1 error. top is the committed top-level page URL. */
 int32_t wayfinch_block_check(const WayfinchBlocker *blocker, const char *url,
                              const char *top, const char *kind, const char *method);

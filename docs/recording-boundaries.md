@@ -22,7 +22,7 @@ The browsers are headless and take no focus. The script never locks Windows and 
 
 ## Results
 
-Run on 31 December 2026 against the preview kit built the day before. The `pages` run used the extractor in this checkout. The kit's Recall package contains the previous one, without the terminal rule.
+`pages` and every `active` case passed on 1 January 2027 against an [optimized build](optimized-build.md) of this checkout, with the current extractor in its Recall package. The `active` cases ran one at a time. The idle result is from 31 December 2026, on the preview kit built the day before. `idle` has not been repeated on the new build.
 
 | Boundary | Result |
 | --- | --- |
@@ -39,68 +39,29 @@ Run on 31 December 2026 against the preview kit built the day before. The `pages
 | Editors and design mode | Editor text left out, design mode page not recorded |
 | Private windows | Not recorded |
 | Before approval, after Stop, after a restart | Not recorded until a new review |
-| **The browser is suspended during the wait** | **Recorded too early** |
+| The browser process is suspended for six seconds during the wait | Not recorded. The previous host recorded it. |
 
 The lock signal is a copy of the Windows message, posted only to the test browser. It does not cover the separate check of whether Windows is locked.
 
 ## Time while the browser is suspended
 
-**The current build counts it as foreground time.** The host compares two clock readings five seconds apart. That clock keeps running while Windows sleeps, and nothing checks that the browser ran in between. A page seen for under five seconds can therefore be recorded just after a pause.
+The host measures the five seconds with a clock that keeps running while Windows sleeps. Before this fix, a page seen for under five seconds could be recorded just after a pause.
+
+The host checks the page once a second. **If more than two seconds pass between checks, the wait starts again** and any read in progress is discarded. That includes a read whose result arrives after the pause but before the next check. The session stays approved, and pages already recorded are not recorded again.
+
+The `active` test reproduces it:
 
 1. Start a recording session on an active, unlocked desktop.
 2. Open an ordinary page. After 1.5 seconds, suspend the browser process for 6 seconds.
 3. Resume it and switch to another tab 1.8 seconds later.
-4. Search for the page. It is there, although the browser ran for less than five seconds with it in front.
+4. Search for the page. It should be missing, because the browser ran for less than five seconds with it in front.
 
-Suspending the process stands in for sleep. Real sleep was not tested. A lock on wake also restarts the wait, so the likely exposure is a PC that does not lock when it sleeps.
+Two limits remain:
 
-This change to the host restarts the wait when more than two seconds pass between its one-second checks. **It is a proposal. It has not been compiled or tested.** After applying it, remove the case from `gaps` in the [test](../windows/test-recording.mjs). The test fails if a known gap starts passing.
+- **Short pauses are not noticed.** A pause of up to two seconds can still count towards the five seconds, depending on when it falls between checks. Several in a row can add up.
+- **A very busy PC can delay recording.** If the browser itself stalls so that checks are more than two seconds apart, the wait also starts again.
 
-```diff
---- a/windows/browser/capture.cc
-+++ b/windows/browser/capture.cc
-@@ -28,6 +28,7 @@ namespace wayfinch {
- namespace {
- constexpr auto kMinimumTime = base::Seconds(5);
- constexpr auto kRecheck = base::Seconds(10);
-+constexpr auto kMaximumGap = base::Seconds(2);
- constexpr size_t kMaxSubframes = 32;
-
- bool HasPassword(content::WebContents* contents) {
-@@ -135,6 +136,14 @@ bool CaptureSession::Current() const {
- }
-
- void CaptureSession::Tick() {
-+  // Ticks cannot vouch for time in which this process did not run, such as
-+  // sleep. TimeTicks includes that time on Windows, so start the wait again.
-+  const auto now = base::TimeTicks::Now();
-+  const bool paused = !last_tick_.is_null() && now - last_tick_ > kMaximumGap;
-+  last_tick_ = now;
-+  if (paused) {
-+    Reset();
-+  }
-   auto* frame = ActiveFrame();
-   if (!frame) {
-     if (web_contents()) {
-@@ -142,7 +151,6 @@ void CaptureSession::Tick() {
-     }
-     return;
-   }
--  auto now = base::TimeTicks::Now();
-   const auto& url = frame->GetLastCommittedURL();
-   if (current_.document.AsRenderFrameHostIfValid() != frame ||
-       current_.address != url) {
---- a/windows/browser/capture.h
-+++ b/windows/browser/capture.h
-@@ -63,6 +63,7 @@ class CaptureSession final : public content::WebContentsObserver {
-   std::vector<Visit> children_;
-   std::vector<Visit> captured_;
-   base::TimeTicks since_;
-+  base::TimeTicks last_tick_;
-   base::TimeTicks next_scan_;
-   base::TimeTicks deadline_;
-   bool pending_ = false;
-```
+Suspending the process stands in for sleep. **Real sleep has not been tested**, so it stays in the [checks by hand](#check-by-hand).
 
 ## How we know the tests can fail
 

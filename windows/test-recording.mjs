@@ -333,8 +333,9 @@ function cases(browser, ui) {
   };
 }
 
-// These fail on the current build. docs/recording-boundaries.md has the steps.
-const gaps = new Set(['suspended time is not foreground time']);
+// Cases that fail on the current build. List each one in
+// docs/recording-boundaries.md. A listed case that passes is an error.
+const gaps = new Set([]);
 
 // Headless windows are active independently in each browser process, so the
 // cases can be shared out. Each browser has its own profile and session.

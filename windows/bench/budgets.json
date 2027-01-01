@@ -1,0 +1,112 @@
+{
+  "status": "proposal, not agreed by the owner",
+  "regression": {
+    "core": {
+      "evicted_ready_ms": {"percent": 10},
+      "warm_ready_ms": {"percent": 10},
+      "warm_window_ms": {"percent": 10, "amount": 50},
+      "warm_first_paint_ms": {"percent": 10},
+      "startup_cpu_ms": {"percent": 5},
+      "idle_cpu_ms_s": {"percent": 20, "amount": 1.5},
+      "idle_commit_mb": {"percent": 3},
+      "idle_working_mb": {"percent": 3},
+      "idle_browser_commit_mb": {"percent": 5},
+      "tabs_load_ms": {"percent": 20},
+      "tabs_cpu_ms_s": {"percent": 10},
+      "tabs_commit_mb": {"percent": 3},
+      "tabs_working_mb": {"percent": 3},
+      "installed_mb": {"percent": 1},
+      "download_mb": {"percent": 1},
+      "profile_mb": {"amount": 5}
+    },
+    "blocking": {
+      "evicted_ready_ms": {"percent": 10},
+      "warm_ready_ms": {"percent": 10},
+      "warm_window_ms": {"percent": 10, "amount": 50},
+      "warm_first_paint_ms": {"percent": 10},
+      "startup_cpu_ms": {"percent": 5},
+      "idle_cpu_ms_s": {"percent": 20, "amount": 1.5},
+      "idle_commit_mb": {"percent": 3},
+      "idle_working_mb": {"percent": 3},
+      "idle_browser_commit_mb": {"percent": 5},
+      "tabs_load_ms": {"percent": 20},
+      "tabs_cpu_ms_s": {"percent": 10},
+      "tabs_commit_mb": {"percent": 3},
+      "tabs_working_mb": {"percent": 3},
+      "installed_mb": {"percent": 1},
+      "download_mb": {"percent": 1},
+      "profile_mb": {"amount": 5}
+    },
+    "recall": {
+      "evicted_ready_ms": {"percent": 10},
+      "warm_ready_ms": {"percent": 10},
+      "warm_window_ms": {"percent": 10, "amount": 50},
+      "warm_first_paint_ms": {"percent": 10},
+      "startup_cpu_ms": {"percent": 5},
+      "idle_cpu_ms_s": {"percent": 20, "amount": 1.5},
+      "idle_commit_mb": {"percent": 3},
+      "idle_working_mb": {"percent": 3},
+      "idle_browser_commit_mb": {"percent": 5},
+      "tabs_load_ms": {"percent": 20},
+      "tabs_cpu_ms_s": {"percent": 10},
+      "tabs_commit_mb": {"percent": 3},
+      "tabs_working_mb": {"percent": 3},
+      "installed_mb": {"percent": 1},
+      "download_mb": {"percent": 1},
+      "profile_mb": {"amount": 5}
+    },
+    "both": {
+      "evicted_ready_ms": {"percent": 10},
+      "warm_ready_ms": {"percent": 10},
+      "warm_window_ms": {"percent": 10, "amount": 50},
+      "warm_first_paint_ms": {"percent": 10},
+      "startup_cpu_ms": {"percent": 5},
+      "idle_cpu_ms_s": {"percent": 20, "amount": 1.5},
+      "idle_commit_mb": {"percent": 3},
+      "idle_working_mb": {"percent": 3},
+      "idle_browser_commit_mb": {"percent": 5},
+      "tabs_load_ms": {"percent": 20},
+      "tabs_cpu_ms_s": {"percent": 10},
+      "tabs_commit_mb": {"percent": 3},
+      "tabs_working_mb": {"percent": 3},
+      "installed_mb": {"percent": 1},
+      "download_mb": {"percent": 1},
+      "profile_mb": {"amount": 5}
+    }
+  },
+  "feature_cost": {
+    "blocking": {
+      "warm_ready_ms": {"amount": 150},
+      "startup_cpu_ms": {"amount": 500},
+      "idle_cpu_ms_s": {"amount": 1},
+      "idle_commit_mb": {"amount": 10},
+      "tabs_load_ms": {"amount": 30},
+      "tabs_cpu_ms_s": {"amount": 4},
+      "tabs_commit_mb": {"amount": 30},
+      "installed_mb": {"amount": 8},
+      "download_mb": {"amount": 2}
+    },
+    "recall": {
+      "warm_ready_ms": {"amount": 150},
+      "startup_cpu_ms": {"amount": 500},
+      "idle_cpu_ms_s": {"amount": 1},
+      "idle_commit_mb": {"amount": 10},
+      "tabs_load_ms": {"amount": 30},
+      "tabs_cpu_ms_s": {"amount": 4},
+      "tabs_commit_mb": {"amount": 30},
+      "installed_mb": {"amount": 12},
+      "download_mb": {"amount": 3}
+    },
+    "both": {
+      "warm_ready_ms": {"amount": 250},
+      "startup_cpu_ms": {"amount": 750},
+      "idle_cpu_ms_s": {"amount": 1.5},
+      "idle_commit_mb": {"amount": 15},
+      "tabs_load_ms": {"amount": 50},
+      "tabs_cpu_ms_s": {"amount": 6},
+      "tabs_commit_mb": {"amount": 45},
+      "installed_mb": {"amount": 20},
+      "download_mb": {"amount": 5}
+    }
+  }
+}

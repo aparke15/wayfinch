@@ -205,6 +205,8 @@ Use the same sources, `Cargo.lock` and toolchain as the package build. The repor
 
 ## Verification
 
+The [performance benchmark](performance.md) is a separate run.
+
 The full Python run below needs the [release requirements](../windows/requirements-release.txt). The [packaging tests](../windows/test_tools.py) need only Python. They check staging, changed or unknown files and repeated application of the browser hooks. The [notice tests](../windows/test_notices.py) also need the Rust toolchain and a filled Cargo cache. They cover the inventory’s parsing and output safeguards. The [window color tests](../windows/test_window_colors.py) check text and focus contrast in all eight palettes and both modes. The [build path tests](../windows/test_package_paths.py) check path replacement and custom flags. The [product name tests](../windows/test_product_strings.py) and [default browser tests](../windows/test_default_browser_identity.py) check those source hooks. Setup, signed packages and upgrades between bundles have [their own tests](distribution.md#4-test-it).
 
 ```powershell

@@ -1,18 +1,18 @@
 # Services the Windows build can contact
 
-**Status: recommendations awaiting sign-off.** Every keep, replace and disable below is a proposal for the project owner. Nothing here has been approved, no provider has been contacted and no terms have been accepted.
+**Status: partly decided.** On 1 January 2027 the owner decided to rely on Brave's servers as little as possible, launch in English without Widevine, leave translate and sync off, and start new profiles on DuckDuckGo. [Running without Brave's servers](own-services.md) turns that into a design with prices, and **replaces the advice here where the two differ**. Everything else is still a proposal. No provider has been contacted and no terms have been accepted.
 
 This is the register for A4 in the [MVP work breakdown](windows-mvp-work.md). It covers Brave Core 1.104.24 on Chromium 160.0.8195.60 with the [lean preset](../windows/browser/lean.gni) and [Wayfinch's hooks](../windows/prepare.py). Terms were read on 31 December 2026. It is an engineering reading of those terms, not legal advice.
 
 ## The short version
 
-- **Get written permission before shipping on Brave's servers.** Filter lists, certificate revocations and dangerous-site checks all run through Brave. Its terms let it refuse service to anyone, and I found no published permission for other browsers.
-- **Settle Google Safe Browsing separately.** Google's terms rule out commercial use without another agreement. Brave's permission to use its proxy would not necessarily cover Google's data.
+- **Replace Brave's servers rather than ask to use them.** Filter lists, certificate revocations and dangerous-site checks all run through Brave today. Its terms let it refuse service to anyone, and I found no published permission for other browsers.
+- **Settle Google Safe Browsing separately.** Google's terms rule out commercial use without another agreement. The [design](own-services.md#dangerous-sites-and-downloads-s2-s3) plans on Google Web Risk, its commercial service.
 - **Keep Widevine off.** Google requires a license, and Brave's own notes say its agreement forbids redistribution.
 - **Remove Brave's search partner codes** unless each provider agrees to them.
-- **Don't solve this by turning protection off.** If permission for the first two is refused, they need replacements before a public beta.
+- **Don't solve this by turning protection off.** The replacements must work before a public beta.
 
-The current preview already contacts Brave's update and Safe Browsing servers, so the first request also covers what exists today.
+The current preview still contacts Brave's update and Safe Browsing servers, which [refused every request](background-traffic.md#what-we-found).
 
 ## How to read this
 
@@ -35,9 +35,9 @@ Unless a row says otherwise, a service also receives the user's IP address and o
 
 | ID | Service and destination | Data sent | Owner | User control | Recommendation |
 |---|---|---|---|---|---|
-| S1 | **Component updates.** `go-updater.brave.com/extensions` for checks. Files can come from `componentupdater.brave.com`, `crxdownload.brave.com`, `brave-core-ext.s3.brave.com` or `redirector.brave.com` | Component IDs and versions, browser and system version details, and Brave's service-key header, which is empty in this build | Brave. Some packages originate with Google | No setting found | **Keep if approved.** Otherwise replace with a Wayfinch update service |
-| S2 | **Dangerous-site lists and lookups.** `safebrowsing.brave.com` | List state about every 30 minutes. For a possible match, a short prefix of the URL's hash, not the URL | Brave proxy, Google data | Settings → Security | **Keep if approved by both.** Otherwise use Google Web Risk or another provider |
-| S3 | **Download checks.** `sb-ssl.brave.com` | File hash, size, type, signature and executable header details, and details of files inside archives | Brave proxy, Google service | Settings → Security | **Keep if approved by both.** Otherwise disable and say so |
+| S1 | **Component updates.** `go-updater.brave.com/extensions` for checks. Files can come from `componentupdater.brave.com`, `crxdownload.brave.com`, `brave-core-ext.s3.brave.com` or `redirector.brave.com` | Component IDs and versions, browser and system version details, and Brave's service-key header, which is empty in this build | Brave. Some packages originate with Google | No setting found | **Replace** with [our own signed packages](own-services.md#component-updates-s1) |
+| S2 | **Dangerous-site lists and lookups.** `safebrowsing.brave.com` | List state about every 30 minutes. For a possible match, a short prefix of the URL's hash, not the URL | Brave proxy, Google data | Settings → Security | **Replace** with [Google Web Risk](own-services.md#dangerous-sites-and-downloads-s2-s3) through our proxy |
+| S3 | **Download checks.** `sb-ssl.brave.com` | File hash, size, type, signature and executable header details, and details of files inside archives | Brave proxy, Google service | Settings → Security | **Disable** and [say so](own-services.md#downloads). Keep local and Windows checks |
 | S4 | **Captive portal check.** `detectportal.brave-http-only.com` over HTTP | A plain request when a page load suggests a Wi-Fi sign-in page | Brave | None. Brave removes the setting's effect | **Replace** with a Wayfinch address and restore the setting |
 | S5 | **DNS over HTTPS.** The user's own resolver, when it supports it | Site names being looked up | The user's DNS provider | Settings → Security | **Keep** |
 | S6 | **Extension updates.** `update.googleapis.com` and `clients2.google.com` | Installed extension IDs and versions, browser version | Google | Remove the extension | **Keep if approved,** together with S7 |
@@ -74,16 +74,16 @@ Unless a row says otherwise, a service also receives the user's IP address and o
 | ID | Service and destination | Data sent | Owner | User control | Recommendation |
 |---|---|---|---|---|---|
 | S7 | **Chrome Web Store.** Google's store and `clients2.google.com` | Extension ID and browser version. The store site also sees normal browsing data | Google | User chooses each install | **Keep if approved.** Otherwise offer no store and explain it |
-| S8 | **Brave-hosted Manifest V2 extensions** | Extension ID and version | Brave | User chooses each install | **Disable** unless Brave approves |
+| S8 | **Brave-hosted Manifest V2 extensions** | Extension ID and version | Brave | User chooses each install | **Disable** |
 | S9 | **Widevine.** Downloaded directly from Google | Component request, then license traffic with the video site | Google | Off by default. A site prompt offers it | **Disable** until licensed, including the prompt |
-| S10 | **Translate.** `translate.brave.com` | Page text, languages and service key | Brave | User starts it. Settings → Languages | **Disable** unless approved |
-| S11 | **Sync.** `sync-v2.brave.com/v2` | End-to-end encrypted browser data and device records | Brave | Off until set up | **Disable** unless approved |
+| S10 | **Translate.** `translate.brave.com` | Page text, languages and service key | Brave | User starts it. Settings → Languages | **Disable** |
+| S11 | **Sync.** `sync-v2.brave.com/v2` | End-to-end encrypted browser data and device records | Brave | Off until set up | **Disable** |
 | S12 | **Website speech recognition.** `www.google.com/speech-api` | Microphone audio, language and service key | Google | Microphone permission per site | **Disable** until terms and a key are agreed |
 | S13 | **Location.** Windows location service | Whatever Windows uses to find the device | Microsoft | Site permission and Windows settings | **Keep** |
 | S14 | **Older location fallback.** `location.brave.com` | Nearby Wi-Fi details and an API key issued to Brave | Brave proxy, Google-style service | Site permission | **Disable** and remove the key |
-| S15 | **Search.** The chosen engine | Search terms, plus Brave partner codes for several engines | The search provider | Quick setup and Settings | **Replace** the codes. Keep engines after review |
+| S15 | **Search.** The chosen engine | Search terms, plus Brave partner codes for several engines | The search provider | Quick setup and Settings | **Replace** the codes. New profiles start on [DuckDuckGo](own-services.md#search) |
 | S16 | **Search suggestions.** The chosen engine | Text typed in the address bar | The search provider | Off by default | **Keep off by default** |
-| S17 | **Spelling dictionaries.** `dict.brave.com` | Dictionary language and version | Brave | Settings → Languages | **Replace** or disable. Keep the Windows checker |
+| S17 | **Spelling dictionaries.** `dict.brave.com` | Dictionary language and version | Brave | Settings → Languages | **Disable.** Keep the Windows checker |
 | S18 | **Wayback Machine.** `brave-api.archive.org` | Address of the missing page, without its fragment or login details | Internet Archive | User clicks on an error page | **Replace** with the public API, or disable |
 | S19 | **Broken-site report.** `webcompat.brave.com` | Site address, settings, versions, any contact details entered and an optional screenshot | Brave | User submits a form | **Disable** or replace. Reports would reach Brave, not Wayfinch |
 | S20 | **Added filter lists.** The address the user enters | A request at the list's own interval, or daily | The list's host | User adds and removes it | **Keep** |
@@ -127,18 +127,20 @@ All are recommended as **Disable**. “Already off” comes from code, not from 
 
 ## Approvals to request, most urgent first
 
+**The Brave request is no longer planned.** Its draft stays below in case a replacement fails. Ask Google about Safe Browsing and Web Risk first.
+
 These are ordered by how much of the beta each one blocks and how much work the fallback takes. The drafts are ready for the owner to edit and send. **None has been sent.** Replace the bracketed parts, and avoid promising anything the project has not decided.
 
 | Order | Ask | Blocks | If refused or unanswered |
 |---|---|---|---|
-| 1 | Brave: component updates and Safe Browsing proxy | A2, A5, public beta | Run an update service and sign our own packages |
-| 2 | Google: Safe Browsing or Web Risk | A5, public beta | Another threat-data provider, which is not yet identified |
+| — | Brave: component updates and Safe Browsing proxy. **Not planned** | — | [Publish our own packages](own-services.md#component-updates-s1) |
+| 2 | Google: Safe Browsing or Web Risk | A5, public beta | [Compared here](own-services.md#options). No equal replacement was found |
 | 3 | Google: Chrome Web Store | Extensions, switching from another browser | No store in the beta |
 | 4 | Search providers | B3, B5 | Plain search addresses without partner codes, where terms allow |
 | 5 | Google: Widevine | Protected video only | Ship without it and say so |
 | 6 | Google: speech, push and phone passkeys | Individual features | Leave speech and push off. Rely on Windows for passkeys |
 
-Send 1 and 2 together. I suggest giving Brave two weeks before starting the replacement update service, because that work is the longest fallback here. The owner should set the date.
+Work on our own component packages can start now, because it waits for nobody.
 
 ### 1. Brave
 
@@ -286,11 +288,11 @@ Fill in the last two columns from A3's results. Any destination that has no ID a
 
 | Decision | Recommendation |
 |---|---|
-| Send the Brave and Google Safe Browsing requests? | Yes, both now |
-| Keep using Brave's servers in preview builds while waiting? | Limit it to development and don't widen distribution |
-| When does work on a replacement update service start? | Two weeks after asking, or on refusal |
+| Send the Google Safe Browsing request? | Yes, now. The Brave request is not planned |
+| Keep using Brave's servers in preview builds? | No. They refuse us, and release builds should block them |
+| When does work on our own component packages start? | Now |
 | May a public beta ship without dangerous-site protection? | No |
-| Ship without Widevine, translate, sync and web speech? | Yes, and list them as known limits |
+| Ship without Widevine, translate, sync and web speech? | **Decided** for the first three. Recommended for speech. List them as known limits |
 | Remove the Brave partner codes now or after providers reply? | Now |
 | Is Wayfinch commercial, now or later? | Decide before writing to Google |
 | Is Cast needed in the beta? | No |
@@ -303,7 +305,7 @@ Approved changes to the engine belong in A6. This register does not make them.
 - Whether Brave's Google agreement extends to others. No public terms cover this.
 - Brave Search, Ecosia and Qwant terms. Their pages returned errors when requested.
 - Conditions for Bing, Google Search, Yandex and Yahoo! JAPAN. I did not review them.
-- Web Risk pricing, Widevine cost and either service's approval time.
+- Widevine's cost, and approval times for it and Web Risk. [Web Risk prices](own-services.md#what-web-risk-would-cost) are now known.
 - Conditions for the phone passkey tunnels, `brave-api.archive.org` and the Google download check.
 - Exactly when S24's purchase code runs.
 - Whether every destination is listed. Source reading can miss an address built at run time or received from a server, which is why A3's results matter.

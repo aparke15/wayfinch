@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import tempfile
 
 import default_browser_identity
 import identity
@@ -510,13 +511,34 @@ def prepare(src, check):
     count = len(DEPS) + 1 + len(WINDOW_DEPS)
     print(f"Validated profile, WebUI, toolbar, tabs, address, menu, product, downloads, default browser and clean exit backup hooks and {count} dependency lists. "
           f"{len(changes)} file(s) {'would change' if check else 'changed'}.")
+    return len(changes)
+
+
+def check_staged(src):
+    """Compare the current hooks and regenerated browser inputs without writing to the engine."""
+    if prepare(src, True):
+        raise ValueError("The engine hooks differ from the source being checked")
+    with tempfile.TemporaryDirectory() as folder:
+        generated = Path(folder) / "wayfinch"
+        stage(generated)
+        inputs = sorted(generated.iterdir())
+        for path in inputs:
+            original = src / "wayfinch" / path.name
+            if not original.is_file() or digest(path) != digest(original):
+                raise ValueError(f"Different generated browser input: {path.name}")
+        print(f"Matched {len(inputs)} generated browser inputs.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("src", type=Path, help="Chromium src directory containing brave/")
-    parser.add_argument("--check", action="store_true", help="Validate anchors without writing")
+    checks = parser.add_mutually_exclusive_group()
+    checks.add_argument("--check", action="store_true", help="Validate anchors without writing")
+    checks.add_argument("--check-staged", action="store_true", help="Compare the hooks and generated browser inputs")
     parser.add_argument("--kit", type=Path, default=KIT, help="Directory of this offline build")
     args = parser.parse_args()
     KIT = args.kit
-    prepare(args.src, args.check)
+    if args.check_staged:
+        check_staged(args.src)
+    else:
+        prepare(args.src, args.check)

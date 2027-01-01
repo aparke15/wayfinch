@@ -237,7 +237,8 @@ def _extract(core, records, modules, description, staged):
         (staged / "packages" / f"{name}.dll").write_bytes(data)
 
 
-def stage(bundle, output, trust, selected=()):
+def verify_and_stage(bundle, output, trust, selected):
+    """Return the authenticated release description and bytes read for this copy."""
     _destination(bundle, output)
     root = pack._read(bundle / "trusted-root.json", release.LIMITS["root"])
     if release.digest(root) != trust:
@@ -270,7 +271,11 @@ def stage(bundle, output, trust, selected=()):
         staged.mkdir()
         _extract(core, records, modules, description, staged)
         staged.rename(output)
-    return transfers
+    return description, transfers
+
+
+def stage(bundle, output, trust, selected=()):
+    return verify_and_stage(bundle, output, trust, selected)[1]
 
 
 def main():

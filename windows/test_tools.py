@@ -413,6 +413,24 @@ class KitTests(unittest.TestCase):
             with self.subTest(source=invalid), self.assertRaisesRegex(ValueError, "existing Wayfinch"):
                 prepare.integrate(prepare.TOOLBAR, invalid)
 
+    def test_replay_compares_hooks_and_browser_inputs_without_rewriting_them(self):
+        def stage_copy(root):
+            root.mkdir()
+            (root / "generated.h").write_bytes(b"current")
+        folder = self.kit / "wayfinch"
+        stage_copy(folder)
+        with patch.object(prepare, "prepare", return_value=0) as check, patch.object(prepare, "stage", stage_copy):
+            prepare.check_staged(self.kit)
+            check.assert_called_once_with(self.kit, True)
+            generated = folder / "generated.h"
+            generated.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "generated.h"):
+                prepare.check_staged(self.kit)
+            self.assertEqual(generated.read_bytes(), b"changed")
+            check.return_value = 1
+            with self.assertRaisesRegex(ValueError, "hooks differ"):
+                prepare.check_staged(self.kit)
+
     def test_stage_does_not_adopt_existing_source_or_copy_optional_packages(self):
         with self.assertRaises(ValueError):
             prepare.stage(self.app)

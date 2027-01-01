@@ -42,6 +42,23 @@ For offline transfer, keep the following relative paths. The filenames under `ta
 
 The [release checks](../contracts/releases/releases.py) authenticate the root and targets, enforce expiry, check release identity and verify the signed package manifest. The portable tool checks every extracted file, the exact runtime allowlist, notices and compiled marker. It stages under a temporary folder before renaming into place. An interrupted copy can be retried with the same destination if it was never published. An existing destination is always refused. Unselected feature files need not be present.
 
+## Check the source before review
+
+Run the [source check](../windows/source_check.py) on the original builder, while the test metadata is current. Use a trusted checkout with the intended changes committed, the original engine output and the complete portable repository. Leave the output folder new. The same Cargo dependencies and Windows build tools must still be available locally.
+
+```powershell
+python -B windows/source_check.py target/offline D:\wf\src\out\WayfinchStatic target/source-review --trust $trust --include blocking recall
+```
+
+List every feature the builder offered, even when testing a core-only installation. Omit `--include` for a build that offers neither feature. The check reads all offered files. It runs without opening a browser, registering an application, changing the engine checkout or downloading dependencies.
+
+1. Verify the signed portable repository against the separately recorded root digest.
+2. Export the committed Wayfinch tree with Git and rebuild the core, optional DLLs and catalog offline. Compare each file byte for byte with the verified package.
+3. Regenerate browser inputs and check the Wayfinch hooks against the checkout. Compare the runtime with the original optimized output and repeat the [engine trace](notices.md#when-dependencies-change).
+4. Regenerate the portable notices and compare every one with the signed copy. A mismatch stops the run before the review folder appears.
+
+The folder contains `wayfinch-source.zip`, the engine map, the notices and `checks.json`. The report records the Wayfinch and engine revisions, build number, test root, core archive and per-file hashes. The archive includes the scripts that apply Wayfinch’s changes. Chromium, Brave and the Rust dependencies still need their own source and distribution review. This check compares existing engine binaries and does not rebuild Chromium. Keep the folder private pending review.
+
 ## Add a feature later
 
 Launch the core with a fresh data directory. Never launch the test executable without a data directory.

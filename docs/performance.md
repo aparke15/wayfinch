@@ -29,12 +29,32 @@ These are medians from six rounds on December 31, 2026. Parentheses show the mid
 
 - **Memory repeats well.** Medians for the four configurations fall within 1% of each other, for both one tab and 21 tabs.
 - **Features show no clear cost here.** Differences from core within the same round include zero or sit within the noise. Blocking rules were active and Recall was on but not recording.
-- **Start and page load times are the least settled.** With six rounds on this busy computer, a feature could add a few hundred milliseconds to a warm start without the test detecting it.
-- **The core is busy just after it opens.** In a short separate check, the browser process used more than three seconds of CPU time in the six seconds after the new tab was ready, with or without a feature. Look at this again on a release build.
+- **Start and page load times are the least settled, for two reasons.** Load from other programs spreads the samples, so a feature could add a few hundred milliseconds to a warm start without the test detecting it. Separately, [the drive holding the browser](#the-drive-matters) changes the typical value itself. A quiet computer would not remove that difference.
+- **The core is busy just after it opens.** In a short separate check, the browser process used more than three seconds of CPU time in the six seconds after the new tab was ready, with or without a feature. A repeat of the core check gave about the same three seconds on both drives below. Look at this again on a release build.
 
 **Reference machine.** Intel Core i9-14900K (24 cores, 32 threads), 128 GB of memory at 4200 MT/s, NVIDIA GeForce RTX 5090, PCIe NVMe SSD, 3440×1440 display, Windows 11 Pro build 26300.10251, mains power, Balanced power plan and Defender real-time protection on. This is a fast desktop. A modest laptop should be a second reference before anyone promises absolute speed.
 
+**Location.** The browser and its profiles were on the system drive, a Samsung 980 PRO 1 TB with NTFS, inside the user profile folder.
+
 **Build.** Preview 0.1.0.3, with the package and `chrome.dll` hashes in the results file.
+
+### The drive matters
+
+The same package starts about 2.5 times faster from the second NVMe drive in this computer, a Samsung 990 PRO 2 TB. We ran four warm starts of the core for each placement in mixed order, on the same evening and with similar load.
+
+| Browser files | Browser profile | Ready, median | Range |
+| --- | --- | ---: | ---: |
+| System drive, in the user profile folder | Same place | 2,698 ms | 2,263–3,186 ms |
+| System drive, in the user profile folder | Second drive | 2,852 ms | 2,586–3,928 ms |
+| System drive, outside the user profile folder | Same place | 2,374 ms | 2,236–2,592 ms |
+| Second drive | System drive, in the user profile folder | 964 ms | 928–992 ms |
+| Second drive | Same place | 956 ms | 869–1,150 ms |
+
+The drive holding the **browser files** makes the difference. Moving the browser’s profile does not, and the user profile folder does not explain it. Start times, startup CPU and page load all depend on this choice. In a separate review run, startup CPU was 7,530 ms and mean page load 199 ms from the second drive, against 10,228 ms and 316 ms in this baseline. Memory and idle CPU agreed.
+
+**The cause is unknown.** These are warm starts, and the browser also uses more CPU time from the system drive, so slower disk reads alone do not explain it. Antivirus scanning is one candidate. Its engine used more CPU time during the slower starts, but those starts also lasted longer, so this does not show which caused which.
+
+**Both sides of a comparison must run from the same place.** Each result records whether the browser was on the system drive, the drive model, the file system and whether it was inside the user profile folder. It records no path. `compare` refuses results that differ or lack this record. Two drives of the same model and role look identical, so reuse the same `--work` folder.
 
 ### What must be measured again
 
@@ -60,13 +80,13 @@ python windows/bench run --build-kind component-dcheck --rounds 1 --output targe
 python windows/bench report target/bench/result.json
 ```
 
-One round takes about eight minutes and covers all four configurations in a random order. Browser windows open and take focus, so leave the computer alone. Run the same command again to add rounds. The tool refuses to mix machines, builds or workloads in one file. Results are saved after every launch, so an interrupted run keeps its finished samples.
+One round takes about eight minutes and covers all four configurations in a random order. Browser windows open and take focus, so leave the computer alone. Run the same command again to add rounds. The tool refuses to mix machines, locations, builds or workloads in one file. Results are saved after every launch, so an interrupted run keeps its finished samples.
 
-- `--starts-only` skips the idle and tab phases and takes about a minute and a half.
+- `--starts-only` skips the idle and tab phases and takes about a minute and a half. Compare its results only with other starts-only results.
 - `--wait 300` waits up to five minutes for a calm machine before starting.
 - `--lock FOLDER` creates a folder for the duration and stops if it already exists. Use it when several people or agents share a computer.
 
-`prepare` works in `target/bench`. To test another build, pass a new folder to both commands with `--work`.
+`prepare` works in `target/bench`. To test another build, pass a new folder to both commands with `--work`. Keep it [on the same drive](#the-drive-matters) as the baseline.
 
 ## What each sample does
 
@@ -133,14 +153,14 @@ Installed size counts each feature twice because the offline copy stays beside t
 python windows/bench compare baseline.json candidate.json
 ```
 
-Measure the baseline and the candidate on the same machine with at least five quiet samples each. The command refuses different hardware, Windows builds, build kinds or workloads. For each measure it estimates a 95% interval for the change.
+Measure the baseline and the candidate on the same machine, from the same drive and folder type, with at least five quiet samples each. The command refuses different hardware, locations, Windows builds, build kinds or workloads. For each measure it estimates a 95% interval for the change.
 
 - **within** means the whole interval is inside the allowance.
 - **over** means the whole interval is outside it.
 - **unclear** means the samples cannot tell. Add rounds on a calmer machine.
 - **missing** and **too few quiet samples** mean there is not enough evidence.
 
-Only **within** everywhere passes. Comparing this noisy baseline with itself leaves four of 64 regression checks and five of 27 feature checks unclear, all of them start or page load times. That shows the limits suit the memory and CPU measures even on a busy computer, while the timing limits need a quieter one.
+Only **within** everywhere passes. Comparing this noisy baseline with itself leaves four of 64 regression checks and five of 27 feature checks unclear, all of them start or page load times. That shows the limits suit the memory and CPU measures even on a busy computer, while the timing limits need a quieter one and a fixed location.
 
 ## Limits
 

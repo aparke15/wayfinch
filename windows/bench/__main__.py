@@ -227,7 +227,7 @@ def new_result(args, build):
     timings = {**TIMINGS, "starts_only": args.starts_only}
     return {"schema": report.SCHEMA, "machine": winapi().machine(),
             "settings": {"workload": browser().WORKLOAD, "timings": timings, "configs": args.configs,
-                         "build_kind": args.build_kind},
+                         "build_kind": args.build_kind, "location": winapi().location(args.work)},
             "build": {key: build[key] for key in ("package_sha256", "chrome_dll_sha256")}, "samples": []}
 
 
@@ -240,7 +240,7 @@ def run(args):
     if args.output.exists():
         saved = report.read(args.output)
         if any(saved[key] != result[key] for key in ("machine", "settings", "build")):
-            raise ValueError("The output file holds results from another machine, build or workload")
+            raise ValueError("The output file holds results from another machine, location, build or workload")
         result = saved
     number = 1 + max((sample["session"] for sample in result["samples"]), default=0)
     if number == 1:

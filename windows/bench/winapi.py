@@ -4,6 +4,7 @@
 import ctypes
 from ctypes import wintypes
 import os
+from pathlib import Path
 import time
 import winreg
 
@@ -104,6 +105,10 @@ GlobalMemoryStatusEx = declare(kernel32, "GlobalMemoryStatusEx", BOOL, ctypes.c_
 CreateSnapshot = declare(kernel32, "CreateToolhelp32Snapshot", HANDLE, DWORD, DWORD)
 ProcessFirst = declare(kernel32, "Process32FirstW", BOOL, HANDLE, ctypes.c_void_p)
 ProcessNext = declare(kernel32, "Process32NextW", BOOL, HANDLE, ctypes.c_void_p)
+DeviceIoControl = declare(kernel32, "DeviceIoControl", BOOL, HANDLE, DWORD, ctypes.c_void_p, DWORD, ctypes.c_void_p, DWORD,
+                          POINTER(DWORD), ctypes.c_void_p)
+GetVolumeInformation = declare(kernel32, "GetVolumeInformationW", BOOL, wintypes.LPCWSTR, ctypes.c_void_p, DWORD,
+                               ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, wintypes.LPWSTR, DWORD)
 GetTickCount = declare(kernel32, "GetTickCount", DWORD)
 GetSystemPowerStatus = declare(kernel32, "GetSystemPowerStatus", BOOL, ctypes.c_void_p)
 GetForegroundWindow = declare(user32, "GetForegroundWindow", HANDLE)
@@ -289,6 +294,35 @@ class DiskRate:
 def registry(path, name):
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as key:
         return winreg.QueryValueEx(key, name)[0]
+
+
+def drive_model(drive):
+    """Return the product name of the disk behind a drive such as "C:". The serial number is not read."""
+    handle = CreateFile("\\\\.\\" + drive, 0, 3, None, 3, 0, None)
+    if handle in (None, ctypes.c_void_p(-1).value):
+        return "unknown"
+    try:
+        query, reply, size = (DWORD * 3)(0, 0, 0), ctypes.create_string_buffer(4096), DWORD()
+        if not DeviceIoControl(handle, 0x2D1400, query, 12, reply, len(reply), ctypes.byref(size), None):
+            return "unknown"
+        offset = int.from_bytes(reply.raw[16:20], "little")  # STORAGE_DEVICE_DESCRIPTOR.ProductIdOffset
+        name = reply.raw[offset:].split(b"\0")[0] if 0 < offset < size.value else b""
+        return name.decode("ascii", "replace").strip() or "unknown"
+    finally:
+        CloseHandle(handle)
+
+
+def location(folder):
+    """Describe where a folder lives without its path. Start times depend on this."""
+    folder = Path(folder).resolve()
+    kind = ctypes.create_unicode_buffer(64)
+    known = GetVolumeInformation(folder.anchor, None, 0, None, None, None, kind, len(kind))
+    return {
+        "drive": "system" if folder.drive.lower() == os.environ["SystemDrive"].lower() else "other",
+        "drive_model": drive_model(folder.drive),
+        "file_system": kind.value if known else "unknown",
+        "in_user_profile": folder.is_relative_to(Path.home().resolve()),
+    }
 
 
 def machine():

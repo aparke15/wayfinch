@@ -24,7 +24,13 @@
    "recall",
    "both"
   ],
-  "build_kind": "component-dcheck"
+  "build_kind": "component-dcheck",
+  "location": {
+   "drive": "system",
+   "drive_model": "Samsung SSD 980 PRO 1TB",
+   "file_system": "NTFS",
+   "in_user_profile": true
+  }
  },
  "build": {
   "package_sha256": "663c6cc422b7cddee0414d9ca4f45a9a1425e7dd3a812e6fd1a8532ee3610d4c",

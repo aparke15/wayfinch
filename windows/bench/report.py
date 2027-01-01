@@ -113,6 +113,12 @@ def comparable(baseline, candidate):
     for key in ("workload", "timings", "build_kind"):
         if baseline["settings"].get(key) != candidate["settings"].get(key):
             problems.append(key.replace("_", " "))
+    # The same files can start several times faster from another drive on one computer.
+    places = [result["settings"].get("location") for result in (baseline, candidate)]
+    if not all(places):
+        problems.append("location, which one of them does not record")
+    elif places[0] != places[1]:
+        problems.append("location")
     for key in sorted(baseline["machine"].keys() | candidate["machine"].keys()):
         if baseline["machine"].get(key) != candidate["machine"].get(key):
             problems.append(key.replace("_", " "))

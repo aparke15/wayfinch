@@ -8,6 +8,8 @@ The default Rust and C builds include appearance and the [module registry](modul
 
 Call `Modules::load` on the profile worker. Use `Modules::change` only in response to trusted UI. The host supplies actual package availability and prepares the implementation before enabling it. The registry deliberately permits disabling or removing an unavailable package. Every feature still has to check permissions independently.
 
+Before starting a saved service, use `Modules::reconcile` with the host’s finding about the shared file. The [native interface](../bindings/include/wayfinch.h) exposes this operation and a read-only pause reason. A pause masks an interrupted activation on all reads, including Recall’s own checks. A file that returns does not clear a pause. Use the same prepare, enable and verify sequence for **Resume** as for **Turn on**.
+
 ## Appearance
 
 The host supplies a trusted profile directory. `Appearance::load` returns Saffron and system mode for a new profile without writing a file. `Appearance::save` atomically replaces `appearance.json`. A malformed or future format causes an error and stays intact. Serialize writes on one profile worker. When the OS appearance changes, resolve the stored choice again. Bundle the [brand resource tree](../brand) alongside the host and resolve the returned relative paths under it.

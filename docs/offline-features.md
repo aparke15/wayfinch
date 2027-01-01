@@ -67,7 +67,10 @@ node windows/test-browser.mjs target/filter/browser catalog blocking
 node windows/test-browser.mjs target/search/browser catalog recall
 node windows/test-browser.mjs target/both/browser catalog
 node windows/test-browser.mjs target/both/browser delivery
+node windows/test-browser.mjs target/both/browser pauses
 ```
+
+The [pause exercise](../windows/test-pauses.mjs) removes shared files in a disposable copy, restores them, restarts and requires a separate **Resume** action. It also tests an interrupted resume, a damaged DLL, a newer settings format and denial of the Features page in a private context. Run `pauses` on a second browser built without either feature in its catalog to check incompatible profiles. Omitting files from a portable download alone does not change the catalog.
 
 On January 1, 2027 the four Windows x64 copies had the same `chrome.dll` hash. The core-only test read zero optional DLL bytes. Choosing blocking added 3,433,984 bytes and choosing Recall added 6,081,536. These measurements are for local test build 17. The [browser test](../windows/test-delivery.mjs) uses a private debugging pipe to select files in a disposable copy, then presses the controls. It checks cancellation, wrong files, stale actions, inaccessible storage, retry, restart and concurrent installation by two profiles. The [packaging tests](../windows/test_feature_delivery.py) simulate a full disk and interruption.
 

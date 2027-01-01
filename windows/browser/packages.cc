@@ -105,6 +105,23 @@ bool Package::Available() const {
   return Verify(*this, Location(*this, true), file);
 }
 
+WayfinchPauseReason Package::StartupIssue() const {
+  if (!*digest || bytes <= 0) {
+    return WAYFINCH_PAUSE_INCOMPATIBLE;
+  }
+  const auto target = Location(*this, true);
+  if (!target.empty() &&
+      ::GetFileAttributesW(target.value().c_str()) == INVALID_FILE_ATTRIBUTES) {
+    const DWORD error = ::GetLastError();
+    if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+      return WAYFINCH_PAUSE_MISSING;
+    }
+  }
+  // A locked, redirected or damaged file remains a load failure. A negative
+  // existence check alone must never authorize loading or replacement.
+  return WAYFINCH_NO_PAUSE;
+}
+
 bool Package::CanInstall() const {
   const auto target = Location(*this, true);
   base::File file;
@@ -231,6 +248,9 @@ base::ScopedNativeLibrary Package::Load() const {
   return lib;
 }
 
+Core::Core() = default;
+Core::~Core() = default;
+
 std::unique_ptr<Core> Core::Start() {
   auto core = std::make_unique<Core>();
   auto& lib = core->library_;
@@ -239,12 +259,16 @@ std::unique_ptr<Core> Core::Start() {
     return nullptr;
   }
   core->state = Symbol<decltype(state)>(lib, "wayfinch_module_state");
+  core->reconcile =
+      Symbol<decltype(reconcile)>(lib, "wayfinch_module_reconcile");
+  core->pause_reason =
+      Symbol<decltype(pause_reason)>(lib, "wayfinch_module_pause_reason");
   core->change = Symbol<decltype(change)>(lib, "wayfinch_module_change");
   core->load = Symbol<decltype(load)>(lib, "wayfinch_appearance_load");
   core->save = Symbol<decltype(save)>(lib, "wayfinch_appearance_save");
   core->free_string = Symbol<decltype(free_string)>(lib, "wayfinch_free");
-  if (!core->state || !core->change || !core->load || !core->save ||
-      !core->free_string) {
+  if (!core->state || !core->reconcile || !core->pause_reason ||
+      !core->change || !core->load || !core->save || !core->free_string) {
     return nullptr;
   }
   return core;

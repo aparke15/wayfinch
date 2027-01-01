@@ -34,6 +34,8 @@ Turning a feature off releases its service and stops dispatch to it. Removing it
 
 `modules.json` stores a schema version and a list of `{id, enabled}` entries. An absent file means no features. Reading it has no write side effects. Keep paths, executable code, credentials and grants out of this file. The host serializes changes per profile. Duplicate IDs, unknown fields or versions and oversized files fail without overwriting the original.
 
+At startup a missing shared file or a build that no longer supports an enabled package triggers a [pause](module-contract.md#pauses). The browser saves the registration as off before recording the reason in `module-pauses.json`. Both files are checked before any feature starts. A restored file stays inactive until the person chooses **Resume**. **Turn off** and **Remove** clear only that feature’s pause. A file that exists but fails verification gets a separate error and is left untouched.
+
 ## Adding a feature
 
 - Start with a stable ID, a clear description of data access and the narrowest browser hook needed. Keep the implementation, dependencies, workers and migrations behind that feature. A missing package must leave basic browsing usable.

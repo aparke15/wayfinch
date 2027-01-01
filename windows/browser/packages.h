@@ -20,6 +20,7 @@ struct Package {
   int bytes;
   uint32_t mask;
   bool Available() const;
+  WayfinchPauseReason StartupIssue() const;
   bool CanInstall() const;
   bool Install() const;
   // Only portable test builds offer a local file chooser. The caller can
@@ -37,9 +38,13 @@ const char* PortableCatalog();
 // introduce an import in the engine DLL shared with sandboxed child processes.
 class Core {
  public:
+  Core();
+  ~Core();
   static std::unique_ptr<Core> Start();
 
   decltype(&wayfinch_module_state) state = nullptr;
+  decltype(&wayfinch_module_reconcile) reconcile = nullptr;
+  decltype(&wayfinch_module_pause_reason) pause_reason = nullptr;
   decltype(&wayfinch_module_change) change = nullptr;
   decltype(&wayfinch_appearance_load) load = nullptr;
   decltype(&wayfinch_appearance_save) save = nullptr;

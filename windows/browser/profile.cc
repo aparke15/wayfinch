@@ -58,7 +58,7 @@ class Worker {
   bool HasNoProfileData() const { return !base::PathExists(directory_); }
 
   std::unique_ptr<Blocking> StartBlocking() {
-    const int state = State(kBlocking);
+    const int state = RestoreState(kBlocking);
     if (state == WAYFINCH_DISABLED || state == WAYFINCH_ENABLED) {
       rules_.emplace(directory_);
     }
@@ -68,7 +68,7 @@ class Worker {
   }
 
   void StartRecall() {
-    if (State(kRecall) == WAYFINCH_ENABLED) {
+    if (RestoreState(kRecall) == WAYFINCH_ENABLED) {
       recall_ = Recall::Start();
     }
   }
@@ -316,15 +316,37 @@ class Worker {
   }
 
  private:
+  int RestoreState(const Package& package) const {
+    return core_ ? core_->reconcile(profile_.c_str(), package.id,
+                                    package.StartupIssue())
+                 : -1;
+  }
+
   int State(const Package& package) const {
     return core_ ? core_->state(profile_.c_str(), package.id) : -1;
   }
 
   base::DictValue Status(const Package& package, bool active) const {
     base::DictValue result;
-    result.Set("state", State(package));
+    const int state = State(package);
+    result.Set("state", state);
+    if (state == WAYFINCH_DISABLED) {
+      switch (core_->pause_reason(profile_.c_str(), package.id)) {
+        case WAYFINCH_PAUSE_MISSING:
+          result.Set("pause", "missing");
+          break;
+        case WAYFINCH_PAUSE_INCOMPATIBLE:
+          result.Set("pause", "incompatible");
+          break;
+        case WAYFINCH_PAUSE_WITHDRAWN:
+          result.Set("pause", "withdrawn");
+          break;
+      }
+    }
     bool available = package.Available();
     result.Set("available", available);
+    result.Set("damaged",
+               !available && package.StartupIssue() == WAYFINCH_NO_PAUSE);
     result.Set("bytes", package.bytes);
     result.Set("canInstall", core_ && !available && package.CanInstall());
     result.Set("canImport", core_ && !available && package.CanImport());

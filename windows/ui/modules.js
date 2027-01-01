@@ -74,7 +74,7 @@ function action(section, name, label, style = '') {
   section.querySelector('.actions').append(button);
 }
 
-function render(id, {state, available, canInstall, canImport, active, bytes}, coreUnavailable) {
+function render(id, {state, available, canInstall, canImport, active, bytes, pause, damaged}, coreUnavailable) {
   const section = find('#' + id);
   const status = section.querySelector('.status');
   section.querySelector('.actions').replaceChildren();
@@ -82,6 +82,12 @@ function render(id, {state, available, canInstall, canImport, active, bytes}, co
   if (state < 0) {
     status.textContent = coreUnavailable ? 'Unavailable' :
         'Could not read feature settings. The saved file was left intact.';
+    return;
+  }
+  if (damaged && !active) {
+    status.textContent = 'Could not verify the shared file. Check that it’s accessible and belongs to this build.';
+    if (state === 2 || pause) action(section, 'disable', 'Turn off', 'secondary');
+    if (state > 0) action(section, 'remove', 'Remove');
     return;
   }
   if (state === 0) {
@@ -97,9 +103,14 @@ function render(id, {state, available, canInstall, canImport, active, bytes}, co
     status.textContent = active ? 'On' : 'Could not start. Check the package and saved settings.';
     action(section, 'disable', 'Turn off', 'secondary');
   } else {
-    status.textContent = available ? 'Off' : 'Off · Package unavailable';
-    if (available) action(section, 'enable', 'Turn on');
+    status.textContent = pause
+        ? available ? 'Paused · File restored. Resume when you’re ready.'
+            : !bytes ? 'Paused · This build does not support this feature.'
+            : 'Paused · Restore the missing file to resume.'
+        : available ? 'Off' : 'Off · Package unavailable';
+    if (available) action(section, 'enable', pause ? 'Resume' : 'Turn on');
     else if (canInstall || canImport) packageImport.offer(section, bytes, revision, true, canInstall);
+    if (pause) action(section, 'disable', 'Turn off', 'secondary');
   }
   action(section, 'remove', 'Remove');
 }

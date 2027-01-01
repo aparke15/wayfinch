@@ -114,6 +114,8 @@ A damaged file is a failure to repair, so it does not create a pause.
 
 A matching file never clears a pause. Resuming Recall never resumes recording. An older browser ignores this file and sees the feature as off.
 
+The [profile worker](../windows/browser/profile.cc) checks missing and unsupported files on startup. The [Rust registry](../core/src/modules.rs) reads and saves the pause file, including recovery if a resume was interrupted. The [browser exercise](../windows/test-pauses.mjs) runs against a build with both packages and one with neither supported. Authenticated withdrawal delivery still belongs to the update client.
+
 ### Withdrawn versions
 
 A release description never changes, so a withdrawal cannot live in the entry. It names the file's `sha256` in signed metadata that a browser can fetch later. The examples pass these hashes as `withdrawn`.
@@ -188,8 +190,8 @@ The [portable development exercise](offline-features.md) now covers one host, si
 | [Deployment.cs](../windows/setup/Deployment.cs), [DeploymentSafety.cs](../windows/setup/DeploymentSafety.cs) | Follow the plan above. Today `RequireSources` stops an update or a return when a module file is missing. | C6 |
 | [DeploymentModules.cs](../windows/setup/DeploymentModules.cs) | Recognize and remove a shared file that was downloaded separately. | C5, C6 |
 | [SetupForm.cs](../windows/setup/SetupForm.cs) | Describe supported and included features separately. | C6, C7 |
-| [profile.cc](../windows/browser/profile.cc) | Report the facts above. Apply pauses before starting services, and save them in the order above. | C6, C7 |
-| [modules.rs](../core/src/modules.rs) | Keep the format. Its `available` argument must mean that the exact shared file was checked against a usable entry. Add reading and writing for the pause file. | C6, C7 |
+| [profile.cc](../windows/browser/profile.cc) | Apply authenticated withdrawals to running services and check them during maintenance. Startup already handles missing and incompatible packages. | C6, C7 |
+| [modules.rs](../core/src/modules.rs) | Keep the registry compatible with earlier readers and the pause reasons aligned with the update client. | C6, C7 |
 
 Installed preview copies cannot take these packages. Their Setup accepts only the current `catalog.json`, and stops when an installed module is missing. Keep `catalog.json` unchanged in preview packages, or move people to the separate beta product as [planned](windows-identity.md).
 

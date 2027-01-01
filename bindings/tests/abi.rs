@@ -124,6 +124,32 @@ fn native_module_selection_has_no_implicit_grants() {
     }
 }
 
+#[test]
+fn a_native_pause_requires_explicit_reactivation() {
+    let dir = tempfile::tempdir().unwrap();
+    let profile = CString::new(dir.path().to_str().unwrap()).unwrap();
+    let p = profile.as_ptr();
+    let id = c"recall".as_ptr();
+    // SAFETY: Borrowed strings remain live for all calls on the same thread.
+    unsafe {
+        assert_eq!(wayfinch_module_pause_reason(ptr::null(), id), -1);
+        assert_eq!(wayfinch_module_reconcile(p, ptr::null(), 1), -1);
+        assert_eq!(wayfinch_module_reconcile(p, id, 4), -1);
+        assert_eq!(wayfinch_module_reconcile(p, id, 1), 0);
+        assert_eq!(wayfinch_module_change(p, id, 0, 1), 1);
+        for reason in 1..=3 {
+            assert_eq!(wayfinch_module_change(p, id, 1, 1), 2);
+            assert_eq!(wayfinch_module_pause_reason(p, id), 0);
+            assert_eq!(wayfinch_module_reconcile(p, id, reason), 1);
+            assert_eq!(wayfinch_module_reconcile(p, id, 0), 1);
+            assert_eq!(wayfinch_module_state(p, id), 1);
+            assert_eq!(wayfinch_module_pause_reason(p, id), reason as i32);
+        }
+        assert_eq!(wayfinch_module_change(p, id, 3, 0), 0);
+        assert_eq!(wayfinch_module_pause_reason(p, id), 0);
+    }
+}
+
 #[cfg(feature = "recall")]
 #[test]
 fn encrypted_search_through_native_handles() {

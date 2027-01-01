@@ -9,7 +9,7 @@ use std::{
 };
 use wayfinch_core::{
     appearance::Appearance,
-    modules::{Action, Module, Modules, State},
+    modules::{Action, Module, Modules, Pause, State},
 };
 
 #[cfg(feature = "blocking")]
@@ -135,6 +135,56 @@ pub unsafe extern "C" fn wayfinch_module_state(profile: *const c_char, id: *cons
                 .ok()?
                 .state(Module::from_id(id)?),
         ))
+    })
+}
+
+/// # Safety
+/// The profile and ID are null or terminated strings from the browser host.
+/// The host determines the condition and serializes changes for this profile.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wayfinch_module_reconcile(
+    profile: *const c_char,
+    id: *const c_char,
+    reason: u32,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: Both strings are borrowed for the duration of the call.
+        let (profile, id) = unsafe { (text(profile)?, text(id)?) };
+        if profile.is_empty() {
+            return None;
+        }
+        let problem = match reason {
+            0 => None,
+            1 => Some(Pause::Missing),
+            2 => Some(Pause::Incompatible),
+            3 => Some(Pause::Withdrawn),
+            _ => return None,
+        };
+        let state = Modules::reconcile(Path::new(profile), Module::from_id(id)?, problem).ok()?;
+        Some(state_code(state))
+    })
+}
+
+/// # Safety
+/// The profile and ID are null or terminated strings from the browser host.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wayfinch_module_pause_reason(
+    profile: *const c_char,
+    id: *const c_char,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: Both strings are borrowed for the duration of the call.
+        let (profile, id) = unsafe { (text(profile)?, text(id)?) };
+        if profile.is_empty() {
+            return None;
+        }
+        let choices = Modules::load(Path::new(profile)).ok()?;
+        Some(match choices.pause(Module::from_id(id)?) {
+            None => 0,
+            Some(Pause::Missing) => 1,
+            Some(Pause::Incompatible) => 2,
+            Some(Pause::Withdrawn) => 3,
+        })
     })
 }
 

@@ -45,6 +45,20 @@ enum WayfinchModuleAction {
 int32_t wayfinch_module_state(const char *profile, const char *id);
 int32_t wayfinch_module_change(const char *profile, const char *id,
                                uint32_t action, uint8_t available);
+enum WayfinchPauseReason {
+    WAYFINCH_NO_PAUSE = 0,
+    WAYFINCH_PAUSE_MISSING = 1,
+    WAYFINCH_PAUSE_INCOMPATIBLE = 2,
+    WAYFINCH_PAUSE_WITHDRAWN = 3
+};
+/* Reconcile once at startup on the profile worker before attempting a load.
+ * The host supplies a reason or NO_PAUSE. An existing pause always wins.
+ * Returns the effective module state or -1 on error. Only use WITHDRAWN
+ * after authenticating a withdrawal. A pause alone is not a revocation list. */
+int32_t wayfinch_module_reconcile(const char *profile, const char *id,
+                                  uint32_t reason);
+/* Read the outstanding reason, NO_PAUSE, or -1 if preferences are unreadable. */
+int32_t wayfinch_module_pause_reason(const char *profile, const char *id);
 
 /* The host supplies a trusted profile directory and a 0/1 OS theme flag.
  * Load returns {"appearance":{...},"theme":{...}} with relative resource paths.

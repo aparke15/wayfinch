@@ -79,6 +79,8 @@ Installing and turning on are separate steps. Choose **Install** to add a featur
 
 The separate [offline feature test](offline-features.md) adds **Choose file…** for supported packages omitted from the download. It works with the same build’s verified files. The installed preview still uses the packages supplied by Setup.
 
+If a previously enabled package is missing at startup, Features shows **Paused**. Choose **Restore file** when a verified copy is available, then **Resume** when you want the feature to run again. Recall resumes with recording off. Choosing **Turn off** instead clears the pause and keeps your data.
+
 ### Request blocking
 
 Enter one network filter per line before turning it on. For example, `||ads.example^$script` blocks script requests to a fictional host. Choose **Check rules** to validate up to 128 KiB of local text without saving. A line number takes you to the problem. **Turn on** checks again before saving. Reload pages that were already open when you turned it on.
